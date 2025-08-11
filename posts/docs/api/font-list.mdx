@@ -1,0 +1,162 @@
+---
+title: 字体列表
+section: Reference
+date: 2024-9-10
+order: 1
+---
+
+## 字体列表
+
+---
+
+字体列表接口支持两种请求方式：
+- GET 请求：获取所有字体数据（无分页）
+- POST 请求：通过参数分页查询字体列表
+
+### 请求地址
+
+```javascript
+// 获取所有字体（原 listAll 功能）
+GET    https://app.windfonts.com/api/fonts/list
+
+// 分页查询字体列表
+POST   https://app.windfonts.com/api/fonts/list
+
+```
+
+### GET 请求（获取所有字体）
+
+GET 请求无需任何参数，直接返回所有字体数据。
+
+### POST 请求（分页查询）
+
+接口支持查询参数如下
+| Body | 属性类型 | 属性描述 | 是否必传
+| ------------ | -------| ------------------- | ------------- |
+| pageData | object`{page:number,size:number}`| 分页信息 | 是
+| tags | string | 标签 | 否
+| category | string| 分类 | 否
+| keyword | string |关键词 | 否
+
+> **提示:** 你可以一次传多个参数.
+
+#### 查询参数示例
+
+```json
+{
+  "pageData": {
+    "page": 1,
+    "size": 5
+  }
+}
+```
+
+### 响应数据
+
+两种请求方式返回不同的数据结构：
+
+#### GET 请求响应结构
+
+| 属性名  | 数据类型 | 描述               |
+| ------- | -------- | ------------------ |
+| code    | number   | 响应状态码         |
+| message | string   | 响应信息状态信息   |
+| data    | array    | 字体数据数组       |
+
+#### POST 请求响应结构
+
+| 属性名  | 数据类型 | 描述               |
+| ------- | -------- | ------------------ |
+| code    | number   | 响应状态码         |
+| message | string   | 响应信息状态信息   |
+| data    | object   | 分页数据对象       |
+
+#### POST 请求的 data 对象结构
+
+| 属性名    | 数据类型 | 描述             |
+| --------- | -------- | ---------------- |
+| dataList  | array    | 字体列表信息     |
+| page      | number   | 分页，当前第几页 |
+| pageTotal | number   | 总页数           |
+| total     | number   | 字体总数         |
+
+#### dataList
+
+| 属性名        | 数据类型 | 描述                                        |
+| ------------- | -------- | ------------------------------------------- |
+| id            | string   | 唯一id                                      |
+| name          | string   | 字体名称                                    |
+| fontFamily    | string   | 字体使用名称 - 可用于设置css属性font-family |
+| fontSubfamily | string   | 子字体名称 - 可用于设置css属性font-weight   |
+| version       | string   | 版本号                                      |
+| copyright     | string   | 版权信息                                    |
+| description   | string   | 描述信息                                    |
+| designer      | string   | 设计者                                      |
+| license       | string   | 使用协议地址                                |
+| tags          | string   | 字体标签                                    |
+| languages     | string   | 字体适用语言                                |
+| category      | string   | 字体分类                                    |
+| created_at    | string   | 创建时间                                    |
+| updated_at    | string   | 更新时间                                    |
+
+#### 响应示例
+
+**GET 请求响应示例：**
+
+```json
+{
+  "code": 200,
+  "message": "success",
+  "data": [
+    {
+      "name": "string",
+      "fontFamily": "string",
+      "fontSubfamily": ["string"],
+      "version": "string",
+      "copyright": "string",
+      "description": "string",
+      "designer": "string",
+      "license": "string | null",
+      "category": "string",
+      "tags": "string",
+      "languages": "string",
+      "id": "string",
+      "created_at": "date",
+      "updated_at": "date"
+    }
+  ]
+}
+```
+
+**POST 请求响应示例：**
+
+```json
+{
+  "code": 200,
+  "message": "success",
+  "data": {
+    "page": "number",
+    "total": "number",
+    "pageTotal": "number",
+    "dataList": [
+      {
+        "name": "string",
+        "fontFamily": "string",
+        "fontSubfamily": ["string"],
+        "version": "string",
+        "copyright": "string",
+        "description": "string",
+        "designer": "string",
+        "license": "string | null",
+        "category": "string",
+        "tags": "string",
+        "languages": "string",
+        "id": "string",
+        "created_at": "date",
+        "updated_at": "date"
+      }
+    ]
+  },
+  "message": "success"
+}
+```

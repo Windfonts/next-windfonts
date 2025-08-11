@@ -1,0 +1,118 @@
+---
+title: 字体详情
+section: Reference
+date: 2024-9-10
+order: 2
+---
+
+## 字体详情
+
+---
+
+字体详情接口支持两种查询方式：
+- GET 请求：通过字体 ID 查询字体详情
+- POST 请求：通过字体名称查询字体详情（融合了原 detail_by_name 功能）
+
+### 请求地址
+
+```javascript
+// 通过 ID 查询字体详情
+GET  https://app.windfonts.com/api/fonts/detail/:id
+
+// 通过字体名称查询字体详情
+POST https://app.windfonts.com/api/fonts/detail/name
+
+// 通过 URL 参数查询字体详情（兼容原 detail_by_name/[fontFamily] 功能）
+POST https://app.windfonts.com/api/fonts/detail/:fontFamily
+```
+
+### GET 请求（通过 ID 查询）
+
+接口支持查询参数如下
+| Params | 属性类型 | 属性描述 | 是否必传
+| ------------ | -------| ------------------- | ------------- |
+| id | string | 字体唯一 ID（UUID 格式）| 是
+
+### POST 请求（通过字体名称查询）
+
+#### 方式一：通过请求体传递字体名称
+
+请求体参数：
+| Body | 属性类型 | 属性描述 | 是否必传
+| ------------ | -------| ------------------- | ------------- |
+| fontFamily | string | 字体名称 | 是
+
+#### 方式二：通过 URL 参数传递字体名称
+
+| Params | 属性类型 | 属性描述 | 是否必传
+| ------------ | -------| ------------------- | ------------- |
+| fontFamily | string | 字体名称（URL 编码）| 是
+
+
+### 响应主体
+
+字体详情的返回接口返回的是一个JSON对象，提供字体的相关信息
+
+#### 属性值
+
+返回的对象结构：
+
+| 属性名        | 数据类型 | 描述                                        |
+| ------------- | -------- | ------------------------------------------- |
+| id            | number   | 唯一id                                      |
+| name          | string   | 字体名称                                    |
+| fontFamily    | number   | 字体使用名称 - 可用于设置css属性font-family |
+| fontSubfamily | number   | 子字体名称 - 可用于设置css属性font-weight   |
+| version       | number   | 版本号                                      |
+| copyright     | number   | 版权信息                                    |
+| description   | number   | 描述信息                                    |
+| designer      | number   | 设计者                                      |
+| license       | string   | 使用协议地址                                |
+| tags          | number   | 字体标签                                    |
+| languages     | number   | 字体适用语言                                |
+| category      | number   | 字体分类                                    |
+| created_at    | string   | 创建时间                                    |
+| updated_at    | string   | 更新时间                                    |
+
+#### 响应体示例
+
+```json
+{
+  "name": "string",
+  "fontFamily": "string",
+  "fontSubfamily": ["string"],
+  "version": "string",
+  "copyright": "string",
+  "description": "string",
+  "designer": "string",
+  "license": "string | null",
+  "category": "string",
+  "tags": "string",
+  "languages": "string",
+  "id": "string",
+  "created_at": "date",
+  "updated_at": "date"
+}
+```
+
+#### 请求示例
+
+**GET 请求示例：**
+```javascript
+GET https://app.windfonts.com/api/fonts/detail/550e8400-e29b-41d4-a716-446655440000
+```
+
+**POST 请求示例（方式一）：**
+```javascript
+POST https://app.windfonts.com/api/fonts/detail/name
+Content-Type: application/json
+
+{
+  "fontFamily": "Arial"
+}
+```
+
+**POST 请求示例（方式二）：**
+```javascript
+POST https://app.windfonts.com/api/fonts/detail/Arial
+```

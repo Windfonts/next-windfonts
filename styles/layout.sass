@@ -1,0 +1,62 @@
+.brush-nav li
+    &:not(.icon):hover,&.active
+        position: relative
+        &::after
+            transition: all 0.3s 
+            content: ''
+            position: absolute
+            bottom: -0.625rem
+            left: 0
+            width: 2.125rem
+            height: 0.625rem
+            background-image: url('/images/brush.webp')
+            background-size: 100%
+.extra-links
+    z-index: 10
+    display: flex
+    gap: 4rem
+    .extra-link-item::after
+        transition: all 0.5s 
+        content: ''
+        position: absolute
+        top: 7px
+        left: 0px
+        height: 1.3125rem
+        width: 1.375rem
+        background-image: url('/images/loop.webp')
+        background-position: top center
+        background-repeat: no-repeat
+        background-size: 100%
+        opacity: 0
+    .extra-link-item:hover::after
+        opacity: 1
+
+
+.tags-nav a
+    transition: all 0.3s 
+    position: relative
+    &::before  
+        transition: all 0.5s  
+        content: ''
+        position: absolute
+        z-index: 0
+        top: 0.25rem
+        left: 1.5rem
+        height: 2.5rem
+        width: 2.5rem
+        opacity: 0
+        background-image: url('/images/loop.webp')
+        background-position: top center
+        background-repeat: no-repeat
+        background-size: 100%
+    &.float-item::before
+        top: 0
+        left: 20px
+    &:hover, &.active
+        color: #fff
+        &::before
+            opacity: 1
+.nav-top-bar
+    background: url('/images/nav-bg.webp') center -20px/110% no-repeat
+
+

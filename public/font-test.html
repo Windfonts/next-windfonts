@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>字体加载测试</title>
+    <link rel="stylesheet" href="/api/css?family=kslmt&weight=400">
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            padding: 20px;
+            line-height: 1.6;
+        }
+        .font-test {
+            font-family: 'wenfeng-kslmt', serif;
+            font-size: 24px;
+            margin: 20px 0;
+            padding: 20px;
+            border: 2px solid #ddd;
+            border-radius: 8px;
+            background-color: #f9f9f9;
+        }
+        .info {
+            background-color: #e7f3ff;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 10px 0;
+        }
+    </style>
+</head>
+<body>
+    <h1>字体加载测试页面</h1>
+    
+    <div class="info">
+        <strong>测试说明：</strong>此页面使用新的 API 路径 <code>/api/css</code> 加载字体，
+        该 API 返回包含绝对路径的 CSS 内容，解决了相对路径导致的 404 问题。
+    </div>
+    
+    <div class="font-test">
+        <h2>中文测试：</h2>
+        <p>这是使用 wenfeng-kslmt 字体的中文文本测试。你好世界！</p>
+        
+        <h2>English Test:</h2>
+        <p>This is an English text test using the wenfeng-kslmt font. Hello World!</p>
+        
+        <h2>混合文本测试：</h2>
+        <p>Mixed text: 中文 English 数字123 符号!@#$%</p>
+    </div>
+    
+    <div class="info">
+        <strong>API 对比：</strong><br>
+        • 旧 API (重定向): <code>/api/css?family=kslmt:400&format=css</code><br>
+        • 新 API (绝对路径): <code>/api/css?family=kslmt&weight=400</code>
+    </div>
+</body>
+</html>

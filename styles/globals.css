@@ -1,0 +1,81 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+html {
+  font-size: 16px;
+  font-weight: 400;
+  height: 100%;
+}
+
+body {
+  height: 100%;
+  background: #fff;
+}
+
+
+
+@keyframes slide-out-blurred-top {
+  0% {
+    transform: translateY(0) scaleY(1) scaleX(1);
+    transform-origin: 50% 0;
+    opacity: 1
+  }
+
+  100% {
+    transform: translateY(-50px) scaleY(.8) scaleX(.2);
+    transform-origin: 100% 0;
+    opacity: 0
+  }
+}
+
+.slide-out-blurred-top {
+  animation: slide-out-blurred-top .3s ease-in-out both
+}
+
+.katex-display {
+  overflow: auto hidden;
+}
+
+.content-header-link {
+  opacity: 0;
+  margin-left: -24px;
+  padding-right: 4px;
+}
+
+.content-header:hover .content-header-link,
+.content-header-link:hover {
+  opacity: 1;
+}
+
+.linkicon {
+  display: inline-block;
+  vertical-align: middle;
+}
+
+a {
+	@mixin light {
+		color: var(--mantine-color-text-7);
+	}
+
+	@mixin dark {
+		color: var(--mantine-color-text-0);
+	}
+}
+
+.background {
+	@mixin light {
+		background-color: var(--mantine-color-background-1);
+	}
+
+	@mixin dark {
+		background-color: var(--mantine-color-background-5);
+	}
+}
+
+[type='text']:focus, input:where(:not([type])):focus, [type='email']:focus, [type='url']:focus, [type='password']:focus, [type='number']:focus, [type='date']:focus, [type='datetime-local']:focus, [type='month']:focus, [type='search']:focus, [type='tel']:focus, [type='time']:focus, [type='week']:focus, [multiple]:focus, textarea:focus, select:focus
+{
+  outline-offset:0;
+  box-shadow:none;
+  border-color: var(--tw-border-color);
+}
