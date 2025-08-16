@@ -36,7 +36,7 @@ export default function Operation({ fontInfo }: { fontInfo: TypefaceOutput }) {
           onClick={() => fontInfo && dispatch(add(fontInfo))}
         >
           <BookMark width={20} height={20} />
-          <span className="ml-1">收藏字体</span>
+          <span className="ml-1">添加字体</span>
         </Button>
       )}
     </>

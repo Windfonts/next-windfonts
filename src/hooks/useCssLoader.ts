@@ -15,21 +15,28 @@ export default function useCssLoader(info: TypefaceOutput, current?: string) {
     const loadedStyleElements: HTMLStyleElement[] = [];
 
     const loadFontCSS = async () => {
+      // 确保只在客户端执行
+      if (typeof window === 'undefined') return;
+
       const base = (APP_CONFIG.baseUrl || '').replace(/\/+$/, '');
-      const path = `/api/css?name=${info.fontFamily}&subset=${curr}`;
+      const path = `/api/css?family=${info.fontFamily}&subset=${curr}`;
       const url = base ? `${base}${path}` : path;
 
-      const response = await fetch(url);
-      if (response.ok) {
-        const data = await response.text();
-        if (!data) return;
-        const styleElement = document.createElement('style');
-        styleElement.textContent = data;
-        styleElement.setAttribute('data-font-family', info.fontFamily);
-        styleElement.setAttribute('data-font-subset', current);
+      try {
+        const response = await fetch(url);
+        if (response.ok) {
+          const data = await response.text();
+          if (!data) return;
+          const styleElement = document.createElement('style');
+          styleElement.textContent = data;
+          styleElement.setAttribute('data-font-family', info.fontFamily);
+          styleElement.setAttribute('data-font-subset', current);
 
-        document.head.appendChild(styleElement);
-        loadedStyleElements.push(styleElement);
+          document.head.appendChild(styleElement);
+          loadedStyleElements.push(styleElement);
+        }
+      } catch (error) {
+        console.error('Failed to load font CSS:', error);
       }
     };
 

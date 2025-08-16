@@ -17,8 +17,9 @@ export default function LinkTabs({ previewInfo }: { previewInfo: TypefaceOutput 
       const weights = subfamilies.join(',');
 
       // 生成 link 标签格式的嵌入代码
-      const linkUrl = `${window.location.origin}/api/css?name=${fontFamily}:wght@${weights}&display=swap&format=css`;
-      const linkZhUrl = `${window.location.origin}/api/css?name=${fontFamily}:wght@${weights}&display=swap&lang=zh&format=css`;
+      const origin = typeof window !== 'undefined' ? window.location.origin : '';
+      const linkUrl = `${origin}/api/css?family=${fontFamily}:wght@${weights}&display=swap&format=css`;
+      const linkZhUrl = `${origin}/api/css?family=${fontFamily}:wght@${weights}&display=swap&lang=zh&format=css`;
 
       // 生成 @import 格式的嵌入代码
       const importUrl = `@import url('${linkUrl}');`;

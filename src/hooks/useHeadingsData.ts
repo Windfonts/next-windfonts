@@ -36,6 +36,9 @@ export const useHeadingsData = (page: string) => {
   const [nestedHeadings, setNestedHeadings] = useState<HeadingsData[]>([]);
 
   useEffect(() => {
+    if (typeof window === 'undefined') {
+      return;
+    }
     const headingElements = Array.from(document.querySelectorAll('h2, h3'));
 
     const newNestedHeadings = getNestedHeadings(headingElements as HTMLHeadElement[]);

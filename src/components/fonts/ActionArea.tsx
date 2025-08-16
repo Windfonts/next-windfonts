@@ -42,12 +42,21 @@ export default function ActionArea({ fontInfo }: { fontInfo: TypefaceOutput }) {
   useCssLoader(fontInfo, shouldLoadCss ? fontWeight : undefined);
 
   const saveText = () => {
-    domToPng(document.getElementById('previewArea')!)
+    // 确保只在客户端执行
+    if (typeof window === 'undefined') return;
+
+    const previewElement = document.getElementById('previewArea');
+    if (!previewElement) return;
+
+    domToPng(previewElement)
       .then((dataUrl) => {
         const link = document.createElement('a');
         link.href = dataUrl;
         link.setAttribute('download', 'wenfeng-text.png');
         link.click();
+      })
+      .catch((error) => {
+        console.error('Failed to save screenshot:', error);
       });
   };
   return (

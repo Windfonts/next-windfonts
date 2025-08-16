@@ -62,26 +62,26 @@ export default function ItemFont({
         {isHovered && (
           status === 'operation' ? (
             <div className="flex gap-4">
-            <Button variant="transparent" className="text-[#27272A]">
-              <a
-                href={downloadUrl}
-                target="_blank"
-                className="flex items-center gap-2"
-                rel="noreferrer"
+              <Button variant="transparent" className="text-[#27272A]">
+                <a
+                  href={downloadUrl}
+                  target="_blank"
+                  className="flex items-center gap-2"
+                  rel="noreferrer"
+                >
+                  <Download height={16} width={16} />
+                  <span>下载字体</span>
+                </a>
+              </Button>
+              <Button
+                variant="filled"
+                className="bg-red-500"
+                radius="xl"
+                onClick={() => dispatch(remove(info.id))}
               >
-                <Download height={16} width={16} />
-                <span>下载字体</span>
-              </a>
-            </Button>
-            <Button
-              variant="filled"
-              className="bg-red-500"
-              radius="xl"
-              onClick={() => dispatch(remove(info.id))}
-            >
-              <Delete width={20} height={20} />
-              <span className="ml-1">移除字体</span>
-            </Button>
+                <Delete width={20} height={20} />
+                <span className="ml-1">移除字体</span>
+              </Button>
             </div>
           ) : (
             <>
@@ -93,7 +93,7 @@ export default function ItemFont({
                   onClick={() => dispatch(remove(info.id))}
                 >
                   <Delete width={20} height={20} />
-                  <span className="ml-1">移除字体</span>
+                  <span className="ml-1">移除选择</span>
                 </Button>
               ) : (
                 <Button
@@ -103,7 +103,7 @@ export default function ItemFont({
                   onClick={() => dispatch(add(info))}
                 >
                   <BookMark width={20} height={20} />
-                  <span className="ml-1">收藏字体</span>
+                  <span className="ml-1">加入选择</span>
                 </Button>
               )}
             </>
@@ -120,7 +120,7 @@ export default function ItemFont({
             }
           }}
         >
-          {txt || '文风字体，感受文字之美'}
+          {txt || '文风字体'}
         </Link>
       </div>
     </div>

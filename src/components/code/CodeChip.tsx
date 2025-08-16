@@ -7,8 +7,8 @@ import { Copy } from '@/components/icons/Copy';
 export default function CodeChip({ content }: { content: string }) {
   const [copied, setCopied] = useState(false);
   const handleClick = () => {
-    if (!navigator.clipboard) {
-      // Clipboard API not supported - fallback handled silently
+    if (typeof window === 'undefined' || !navigator.clipboard) {
+      // Clipboard API not supported or running on server - fallback handled silently
       return;
     }
     setCopied(true);

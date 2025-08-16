@@ -9,6 +9,9 @@ export const useIntersectionObserver = (
   const headingElementsRef = useRef<HeadingIntersectionEntry>({});
 
   useEffect(() => {
+    if (typeof window === 'undefined') {
+      return undefined;
+    }
     headingElementsRef.current = {}; // Reset ref on page change to update active states
     const headingElements = Array.from(document.querySelectorAll('h2, h3'));
 

@@ -1,4 +1,7 @@
 export function cssLoader(src: string) {
+  if (typeof window === 'undefined') {
+    return;
+  }
   const style = document.createElement('link');
   style.setAttribute('href', src);
   style.rel = 'stylesheet';
@@ -18,6 +21,9 @@ export function cssLoader(src: string) {
 }
 
 export function removeCssLoader(src: string) {
+  if (typeof window === 'undefined') {
+    return;
+  }
   const head = document.getElementsByTagName('head')[0] || document.body;
   head.childNodes.forEach((node) => {
     // @ts-ignore

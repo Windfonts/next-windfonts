@@ -73,6 +73,9 @@ export default function FontsClientWrapper({ initialFonts }: FontsClientWrapperP
 
   // 监听滚动位置变化
   useEffect(() => {
+    // 确保只在客户端执行
+    if (typeof window === 'undefined') return undefined;
+
     const handleScroll = () => {
       setScrollPosition(window.scrollY);
     };
@@ -83,6 +86,9 @@ export default function FontsClientWrapper({ initialFonts }: FontsClientWrapperP
 
   // 从详情页返回时恢复滚动位置
   useEffect(() => {
+    // 确保只在客户端执行
+    if (typeof window === 'undefined') return;
+
     const savedPosition = sessionStorage.getItem('fonts-scroll-position');
     const savedPage = sessionStorage.getItem('fonts-current-page');
 
@@ -101,6 +107,9 @@ export default function FontsClientWrapper({ initialFonts }: FontsClientWrapperP
 
   // 保存当前状态的函数
   const saveCurrentState = () => {
+    // 确保只在客户端执行
+    if (typeof window === 'undefined') return;
+
     sessionStorage.setItem('fonts-scroll-position', scrollPosition.toString());
     sessionStorage.setItem('fonts-current-page', currentPage.toString());
   };

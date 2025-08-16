@@ -16,6 +16,9 @@ export function useViewportBasedPagination(
 
   useEffect(() => {
     const calculateItemsPerPage = () => {
+      // 确保只在客户端执行
+      if (typeof window === 'undefined') return;
+
       // 获取视窗高度
       const viewportHeight = window.innerHeight;
 
