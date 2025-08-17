@@ -274,22 +274,9 @@ function inferSubfamilyFromWeightStyle(
     return (weightMap as any)[weight] || 'regular';
   }
 
-  // 字符串权重名称的标准化映射（支持大小写不敏感）
-  const stringWeightMap: Record<string, string> = {
-    thin: 'thin',
-    extralight: 'extralight',
-    light: 'light',
-    regular: 'regular',
-    medium: 'medium',
-    semibold: 'semibold',
-    bold: 'bold',
-    extrabold: 'extrabold',
-    black: 'black',
-  };
-
   // 将输入转换为小写进行匹配
   const normalizedWeight = weight.toLowerCase();
-  return stringWeightMap[normalizedWeight] || weight;
+  return normalizedWeight;
 }
 
 /**
