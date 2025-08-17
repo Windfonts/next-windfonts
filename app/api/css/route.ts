@@ -3,8 +3,8 @@ import { APP_CONFIG, OSS_CONFIG } from '@/lib/config';
 import { getFontFamilyName } from '@/utils/fontHelper';
 import Logger from '@/lib/logger';
 
-// 缓存策略：开发环境强制动态，生产环境启用缓存
-export const dynamic = process.env.NODE_ENV === 'production' ? 'auto' : 'force-dynamic';
+// 缓存策略：强制动态渲染，因为需要访问 request.url
+export const dynamic = 'force-dynamic';
 export const revalidate = process.env.NODE_ENV === 'production' ? 3600 : 0; // 生产环境1小时缓存
 
 // 内存缓存配置
