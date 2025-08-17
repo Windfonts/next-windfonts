@@ -52,6 +52,7 @@ web_modules/
 # Optional npm cache directory
 .npm
 
+.trae
 # Optional eslint cache
 .eslintcache
 
