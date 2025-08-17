@@ -1,6 +1,6 @@
 'use client';
 
-import { Box, Button, Flex, Fieldset, Select, Space, Textarea, TextInput, LoadingOverlay, FileInput, MultiSelect } from '@mantine/core';
+import { Box, Button, Flex, Fieldset, Combobox, Select, Space, Textarea, TextInput, LoadingOverlay, FileInput, MultiSelect, useCombobox } from '@mantine/core';
 import { useState } from 'react';
 import { notifications } from '@mantine/notifications';
 
@@ -17,6 +17,7 @@ export default function Upload() {
     languages: LANGUAGES[0].value,
   });
   const [loading, setLoading] = useState(false);
+  const combobox = useCombobox();
   const save = async () => {
     if (!detail.name || !detail.name.trim()) {
       notifications.show({
@@ -57,18 +58,41 @@ export default function Upload() {
     try {
       setLoading(true);
       const data = new FormData();
-      Object.keys(detail).forEach((key) => {
-        if (detail[key as keyof IDetail]) {
-          data.append(key, detail[key as keyof IDetail]);
-        }
-      });
-      await upload('/api/fonts/create', data);
-      notifications.show({
-        title: '提示',
-        message: '保存成功',
-        color: 'green',
-        position: 'top-right',
-      });
+
+      // 添加字体文件
+      if (detail.fontFile) {
+        data.append('file', detail.fontFile);
+      }
+
+      // 添加授权文件
+      if (detail.licenseFile) {
+        data.append('licenseFile', detail.licenseFile);
+      }
+
+      // 添加其他字段，使用后端期望的字段名
+      if (detail.name) data.append('fontName', detail.name);
+      if (detail.fontFamily) data.append('fontFamily', detail.fontFamily);
+      if (detail.fontSubfamily) data.append('fontSubfamily', detail.fontSubfamily);
+      if (detail.version) data.append('version', detail.version);
+      if (detail.copyright) data.append('copyright', detail.copyright);
+      if (detail.description) data.append('description', detail.description);
+      if (detail.designer) data.append('designer', detail.designer);
+      if (detail.license) data.append('license', detail.license);
+      if (detail.category) data.append('classification', detail.category);
+      if (detail.tags) data.append('tags', detail.tags);
+      if (detail.languages) data.append('language', detail.languages);
+      const response = await upload('/api/fonts/create', data);
+      // 检查响应状态码
+      if (response.code === 200) {
+        notifications.show({
+          title: '提示',
+          message: '保存成功',
+          color: 'green',
+          position: 'top-right',
+        });
+      } else {
+        throw new Error(response.message || '上传失败');
+      }
       setLoading(false);
       router.push('/admin/manage');
     } catch (e) {
@@ -110,26 +134,55 @@ export default function Upload() {
           onChange={(e) => limitOnlyEn(e.target.value.trim(), 'fontFamily')}
         />
         <Space h="md" />
-        <Select
-          required
-          label="变体名称"
-          description="可设置为字体的font-weight属性，如：font-weight: normal; 建议输入：normal、lighter、bold、bolder，输入其他字符无法作为font-weight的值生效"
-          placeholder="请选择变体名称"
-          value={detail.fontSubfamily}
-          data={[
-            { value: 'thin', label: 'thin (100)' },
-            { value: 'extralight', label: 'extralight (200)' },
-            { value: 'light', label: 'light (300)' },
-            { value: 'normal', label: 'normal (400)' },
-            { value: 'medium', label: 'medium (500)' },
-            { value: 'semibold', label: 'semibold (600)' },
-            { value: 'bold', label: 'bold (700)' },
-            { value: 'extrabold', label: 'extrabold (800)' },
-            { value: 'black', label: 'black (900)' },
-            { value: 'extrablack', label: 'extrablack (1000)' },
-          ]}
-          onChange={(val) => val && setDetail({ ...detail, fontSubfamily: val })}
-        />
+        <Combobox
+          store={combobox}
+          onOptionSubmit={(val: string) => {
+            setDetail({ ...detail, fontSubfamily: val });
+            combobox.closeDropdown();
+          }}
+        >
+          <Combobox.Target>
+            <TextInput
+              required
+              label="变体名称"
+              description="可设置为字体的font-weight属性，如：font-weight: normal; 建议输入：normal、lighter、bold、bolder，输入其他字符无法作为font-weight的值生效"
+              placeholder="请选择或输入变体名称"
+              value={detail.fontSubfamily}
+              onChange={({ currentTarget }) => {
+                const { value } = currentTarget;
+                setDetail({ ...detail, fontSubfamily: value });
+                combobox.openDropdown();
+                combobox.updateSelectedOptionIndex();
+              }}
+              onClick={() => combobox.openDropdown()}
+              onFocus={() => combobox.openDropdown()}
+              onBlur={() => combobox.closeDropdown()}
+              rightSection={<Combobox.Chevron />}
+              rightSectionPointerEvents="none"
+            />
+          </Combobox.Target>
+
+          <Combobox.Dropdown>
+            <Combobox.Options>
+              {[
+                { value: 'thin', label: 'thin (100)' },
+                { value: 'extralight', label: 'extralight (200)' },
+                { value: 'light', label: 'light (300)' },
+                { value: 'normal', label: 'normal (400)' },
+                { value: 'medium', label: 'medium (500)' },
+                { value: 'semibold', label: 'semibold (600)' },
+                { value: 'bold', label: 'bold (700)' },
+                { value: 'extrabold', label: 'extrabold (800)' },
+                { value: 'black', label: 'black (900)' },
+                { value: 'extrablack', label: 'extrablack (1000)' },
+              ].map((item) => (
+                <Combobox.Option value={item.value} key={item.value}>
+                  {item.label}
+                </Combobox.Option>
+              ))}
+            </Combobox.Options>
+          </Combobox.Dropdown>
+        </Combobox>
         <Space h="md" />
         <TextInput
           label="版本号"

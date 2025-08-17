@@ -1,8 +1,4 @@
 import type { Config } from 'drizzle-kit';
-import { loadEnvConfig } from '@next/env';
-
-// 加载环境变量
-loadEnvConfig(process.cwd());
 
 // 构建 PostgreSQL 连接字符串
 function buildConnectionString(): string {

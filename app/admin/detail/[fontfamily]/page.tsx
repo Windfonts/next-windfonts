@@ -209,16 +209,18 @@ export default async function Detail({ params }: { params: { fontfamily: string 
   try {
     const typefaceService = new TypefaceService();
     const dataModel = await typefaceService.findFontName(params.fontfamily);
-    const data = dataModel?.dataValues as TypefaceOutput;
+    const data = dataModel as TypefaceOutput;
     if (!data) {
       return <div>字体不存在</div>;
     }
     const reportUrls = getFontReportUrl(data as any);
+
     const subTypefaceOutput = await Promise.all(reportUrls.map((url) => fetch(url, { method: 'GET',
       headers: {
         Accept: 'application/json',
         'Content-Type': 'application/json',
       } }).then((json) => json.json())));
+
     return (
       <Box>
         <Breadcrumb items={items} />

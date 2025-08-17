@@ -6,7 +6,7 @@ import Logger from '@/lib/logger';
 // 强制动态渲染，因为此路由依赖于动态路径参数和自动更新操作
 export const dynamic = 'force-dynamic';
 
-export async function POST(
+export async function GET(
   request: NextRequest,
   { params }: { params: { id: string } }
 ): Promise<NextResponse<IResponseData<any>>> {

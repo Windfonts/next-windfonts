@@ -1,6 +1,6 @@
 'use client';
 
-import { Card, SegmentedControl, Tabs, Button, Stack, Text } from '@mantine/core';
+import { Card, Tabs, Button, Stack, Text } from '@mantine/core';
 import React, { useMemo, useState } from 'react';
 import { TypefaceOutput } from '@/types/typing';
 import { getFontUseName } from '@/utils/fontHelper';
@@ -14,7 +14,6 @@ interface EmbedClientProps {
 
 export default function EmbedClient({ previewInfo }: EmbedClientProps) {
   const [tab, setTab] = useState<string>('link');
-  const [subset, setSubset] = useState<string>('');
   const [selectedFonts, setSelectedFonts] = useState<string[]>([previewInfo.id]);
   const [includeAllSubsets, setIncludeAllSubsets] = useState(true);
 
@@ -126,21 +125,8 @@ export default function EmbedClient({ previewInfo }: EmbedClientProps) {
     }
   };
 
-  const segmentData = useMemo(() =>
-    previewInfo ? [{ label: '全部', value: '' }, ...previewInfo.fontSubfamily.map(item => ({ label: item, value: item }))] : [],
-  [previewInfo]
-  );
-
   return (
     <>
-      {previewInfo.fontSubfamily.length > 1 && (
-        <SegmentedControl
-          data={segmentData}
-          value={subset}
-          onChange={setSubset}
-        />
-      )}
-
       {/* 多字体嵌入界面 */}
       <div className="flex flex-col gap-4 mt-6">
         <div className="flex flex-col gap-2">
@@ -168,7 +154,7 @@ export default function EmbedClient({ previewInfo }: EmbedClientProps) {
                     checked={selectedFonts.includes(font.id)}
                     onChange={() => handleFontToggle(font.id)}
                     disabled={isCurrentFont}
-                    className={`w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 focus:ring-2 ${isCurrentFont ? 'opacity-50 cursor-not-allowed' : ''
+                    className={`w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded  focus:ring-0 ${isCurrentFont ? 'opacity-50 cursor-not-allowed' : ''
                     }`}
                   />
                   <label
@@ -192,7 +178,7 @@ export default function EmbedClient({ previewInfo }: EmbedClientProps) {
             id="include-all-subsets"
             checked={includeAllSubsets}
             onChange={(event) => setIncludeAllSubsets(event.currentTarget.checked)}
-            className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 focus:ring-2"
+            className="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded  focus:ring-0"
           />
           <label htmlFor="include-all-subsets" className="text-sm font-medium text-gray-900 dark:text-gray-300">
             包含所有字重变体

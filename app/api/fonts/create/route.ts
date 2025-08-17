@@ -30,19 +30,22 @@ export async function POST(
     const arrayBuffer = await file.arrayBuffer();
     const buffer = Buffer.from(arrayBuffer);
 
-    // Extract other form data
-    const typefaceData: Partial<TypefaceInput> = {
-      name: formData.get('fontName') as string,
-      fontFamily: formData.get('fontFamily') as string,
-      fontSubfamily: formData.get('fontSubfamily') as string,
-      version: formData.get('version') as string,
-      copyright: formData.get('copyright') as string,
-      description: formData.get('description') as string,
-      designer: formData.get('designer') as string,
-      license: formData.get('license') as string,
-      category: formData.get('classification') as string,
-      tags: formData.get('tags') as string,
-      languages: formData.get('language') as string,
+    const typefaceData: TypefaceInput = {
+      id: '', // 将在service中生成
+      name: formData.get('fontName') as string || '',
+      fontFamily: formData.get('fontFamily') as string || '',
+      fontSubfamily: formData.get('fontSubfamily') as string || '',
+      version: formData.get('version') as string || '1.0.0',
+      copyright: formData.get('copyright') as string || '',
+      description: formData.get('description') as string || '',
+      designer: formData.get('designer') as string || '',
+      license: formData.get('license') as string || '',
+      category: formData.get('classification') as string || '',
+      tags: formData.get('tags') as string || '',
+      languages: formData.get('language') as string || '',
+      created_at: new Date(),
+      updated_at: new Date(),
+      fontFile: null, // 将通过files参数传递
     };
 
     // Prepare files object for service

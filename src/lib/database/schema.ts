@@ -17,7 +17,6 @@ export const typefaces = pgTable(
     languages: varchar('languages', { length: 255 }).default('简体中文'),
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'string' }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true, mode: 'string' }).notNull().defaultNow(),
-    deletedAt: timestamp('deleted_at', { withTimezone: true, mode: 'string' }),
   },
   (table) => ({
     nameIdx: index('wf_table_fonts_name').on(table.name),

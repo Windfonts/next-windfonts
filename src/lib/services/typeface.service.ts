@@ -1,7 +1,8 @@
-import { and, desc, eq, isNull, like, sql } from 'drizzle-orm';
+import { and, desc, eq, like, sql } from 'drizzle-orm';
 import { join } from 'path';
-import { mkdir } from 'fs/promises';
+import { mkdir, rm } from 'fs/promises';
 import { existsSync } from 'fs';
+import { randomUUID } from 'crypto';
 import { revalidateTag } from 'next/cache';
 import { ENV_CONFIG, OSS_CONFIG } from '@/lib/config';
 import { TypefaceInput, ListTypefaceDto, Paging } from '@/lib/types/typeface';
@@ -46,7 +47,7 @@ export async function transformAndSplit(options: TransformOptions) {
       cssFileName: OSS_CONFIG.cssFilename,
       chunkSize: OSS_CONFIG.chunkSize,
       testHTML: false, // 输出一份 html 报告文件
-      reporter: true, // 输出 json 格式报告
+      reporter: OSS_CONFIG.reportFilename, // 输出 json 格式报告
       // 自定义分包输出的文件名为 10 位短哈希，或者使用自增索引: '[index][ext]'
       renameOutputFont: '[index][ext]',
       maxAllowSubsetsCount: 800,
@@ -84,6 +85,9 @@ export async function transformAndSplit(options: TransformOptions) {
     // 建议修改为text类型，长度可以设置更大
     const metaInfo: Partial<TypefaceInput> = {
       ...requestBody,
+      // 使用API传入的fontFamily和fontSubfamily，不使用字体文件解析的信息
+      fontFamily: requestBody.fontFamily,
+      fontSubfamily: requestBody.fontSubfamily,
       copyright: info.copyright || requestBody.copyright || '',
       description: info.description || requestBody.description || '',
       designer: info.designer || requestBody.designer || '',
@@ -210,30 +214,6 @@ export class TypefaceService {
     }
   }
 
-  async findAllCss() {
-    try {
-      const fonts = await db
-        .select({
-          fontFamily: typefaces.fontFamily,
-          fontSubfamily: typefaces.fontSubfamily,
-        })
-        .from(typefaces)
-        .where(isNull(typefaces.deletedAt));
-
-      const cssContent = fonts
-        .map((font: any) => {
-          const fontUseKey = `${OSS_CONFIG.fontPrefix}-${font.fontFamily}`;
-          return `@font-face { font-family: '${fontUseKey}'; src: url('${OSS_CONFIG.bucket}/${OSS_CONFIG.folder}/${font.fontFamily}/${font.fontSubfamily}/${OSS_CONFIG.subFolderWeb}/${OSS_CONFIG.cssFilename}'); }`;
-        })
-        .join('\n');
-
-      return cssContent;
-    } catch (error) {
-      Logger.error('Failed to generate CSS', error);
-      throw new Error('Failed to fetch CSS: 404');
-    }
-  }
-
   async findAll(dto?: ListTypefaceDto) {
     try {
       if (!dto) {
@@ -241,9 +221,15 @@ export class TypefaceService {
         const fonts = await db
           .select()
           .from(typefaces)
-          .where(isNull(typefaces.deletedAt))
           .orderBy(desc(typefaces.createdAt));
-        return fonts;
+
+        // 转换字段名以匹配前端期望的格式
+        const transformedFonts = fonts.map(font => ({
+          ...font,
+          created_at: font.createdAt,
+          updated_at: font.updatedAt,
+        }));
+        return transformedFonts;
       }
 
       // POST 请求：分页查询
@@ -251,7 +237,7 @@ export class TypefaceService {
       const { page = 1, size = 10 } = pageData;
       const offset = (page - 1) * size;
 
-      const conditions = [isNull(typefaces.deletedAt)];
+      const conditions = [];
 
       if (keyword) {
         conditions.push(like(typefaces.name, `%${keyword}%`));
@@ -273,12 +259,18 @@ export class TypefaceService {
 
       const data = await query.limit(size).offset(offset);
 
+      // 转换字段名以匹配前端期望的格式
+      const transformedData = data.map(font => ({
+        ...font,
+        created_at: font.createdAt,
+        updated_at: font.updatedAt,
+      }));
+
       const [{ count }] = await db
         .select({ count: sql<number>`count(*)` })
-        .from(typefaces)
-        .where(isNull(typefaces.deletedAt));
+        .from(typefaces);
 
-      return new Paging(data, Number(count), page, size);
+      return new Paging(transformedData, Number(count), page, size);
     } catch (error) {
       Logger.error('Failed to fetch fonts', error);
       throw error;
@@ -294,12 +286,18 @@ export class TypefaceService {
       const [font] = await db
         .select()
         .from(typefaces)
-        .where(and(eq(typefaces.id, id), isNull(typefaces.deletedAt)))
+        .where(eq(typefaces.id, id))
         .limit(1);
 
       if (font) {
-        this.setCache(cacheKey, font);
-        return font;
+        // 转换字段名以匹配前端期望的格式
+        const transformedFont = {
+          ...font,
+          created_at: font.createdAt,
+          updated_at: font.updatedAt,
+        };
+        this.setCache(cacheKey, transformedFont);
+        return transformedFont;
       }
       return null;
     } catch (error) {
@@ -316,17 +314,18 @@ export class TypefaceService {
       const [font] = await db
         .select()
         .from(typefaces)
-        .where(
-          and(
-            eq(typefaces.fontFamily, fontFamily),
-            isNull(typefaces.deletedAt),
-          ),
-        )
+        .where(eq(typefaces.fontFamily, fontFamily))
         .limit(1);
 
       if (font) {
-        this.setCache(cacheKey, font);
-        return font;
+        // 转换字段名以匹配前端期望的格式
+        const transformedFont = {
+          ...font,
+          created_at: font.createdAt,
+          updated_at: font.updatedAt,
+        };
+        this.setCache(cacheKey, transformedFont);
+        return transformedFont;
       }
       return null;
     } catch (error) {
@@ -340,17 +339,16 @@ export class TypefaceService {
       const [font] = await db
         .select()
         .from(typefaces)
-        .where(and(eq(typefaces.id, id), isNull(typefaces.deletedAt)))
+        .where(eq(typefaces.id, id))
         .limit(1);
 
       if (!font) {
         throw new Error('Font not found');
       }
 
-      // 软删除
+      // 硬删除 - 真正删除记录
       await db
-        .update(typefaces)
-        .set({ deletedAt: new Date().toISOString() })
+        .delete(typefaces)
         .where(eq(typefaces.id, id));
 
       // 清除缓存
@@ -372,7 +370,7 @@ export class TypefaceService {
       const [font] = await db
         .select()
         .from(typefaces)
-        .where(and(eq(typefaces.id, id), isNull(typefaces.deletedAt)))
+        .where(eq(typefaces.id, id))
         .limit(1);
 
       if (!font) {
@@ -414,71 +412,152 @@ export class TypefaceService {
   }
 
   async autoUpdate(id: string) {
-    let fontPackageDir: string | null = null;
-
     // 使用事务确保数据一致性
     return db.transaction(async (tx) => {
       try {
         const [font] = await tx
           .select()
           .from(typefaces)
-          .where(and(eq(typefaces.id, id), isNull(typefaces.deletedAt)))
+          .where(eq(typefaces.id, id))
           .limit(1);
 
         if (!font) {
           throw new Error('Font not found');
         }
 
-        // 从OSS获取字体文件
-        const ossFilePath = `${OSS_CONFIG.folder}/${font.fontFamily}/${font.fontSubfamily}/${font.fontFamily}-${font.fontSubfamily}.ttf`;
-        const fontBuffer = await this.ossClient.get(ossFilePath);
+        // 获取所有fontSubfamily变体
+        const fontSubfamilies = Array.isArray(font.fontSubfamily)
+          ? font.fontSubfamily
+          : [font.fontSubfamily || 'regular'];
 
-        if (!fontBuffer || !fontBuffer.content) {
-          throw new Error('Font file not found in OSS');
+        const processedVariants = [];
+        let finalMetaInfo = null;
+
+        // 遍历每个fontSubfamily变体
+        for (const subfamily of fontSubfamilies) {
+          try {
+            // 从OSS获取对应变体的字体文件
+            const ossFilePath = `${OSS_CONFIG.folder}/${font.fontFamily}/${subfamily}/${font.fontFamily}-${subfamily}.ttf`;
+            const fontBuffer = await this.ossClient.get(ossFilePath);
+
+            if (!fontBuffer || !fontBuffer.content) {
+              Logger.warn(`Font file not found in OSS for variant: ${subfamily}`);
+              // eslint-disable-next-line no-continue
+              continue;
+            }
+
+            // 为每个变体创建对应的输出目录
+            const fontPackageDir = join(process.cwd(), 'font-packages', font.fontFamily, subfamily);
+            await mkdir(fontPackageDir, { recursive: true });
+
+            // 为当前变体准备requestBody
+            const requestBody: Omit<TypefaceInput, 'fontFile'> = {
+              id: font.id,
+              name: font.name || '',
+              fontFamily: font.fontFamily,
+              fontSubfamily: subfamily,
+              version: font.version,
+              category: font.category || '',
+              tags: font.tags || '',
+              languages: font.languages || '',
+              description: font.description || '',
+              copyright: font.copyright || '',
+              designer: font.designer || '',
+              license: font.license || '',
+              created_at: new Date(font.createdAt),
+              updated_at: new Date(font.updatedAt),
+            };
+
+            // 对当前变体进行字体分割和分析
+            const { metaInfo } = await transformAndSplit({
+              outputDir: fontPackageDir,
+              fontFileBuffer: fontBuffer.content,
+              requestBody,
+            });
+
+            // 获取许可证文件
+            let licenseFileBuffer: Buffer | undefined;
+            let licenseFileName: string | undefined;
+
+            try {
+              const licenseExtensions = ['txt', 'md', 'pdf', 'rtf'];
+              const licenseNames = ['LICENSE', 'LICENCE', 'OFL', 'SIL'];
+
+              for (const name of licenseNames) {
+                for (const ext of licenseExtensions) {
+                  const licenseFilePath = `${OSS_CONFIG.folder}/${font.fontFamily}/${subfamily}/${name}.${ext}`;
+                  try {
+                    const licenseFile = await this.ossClient.get(licenseFilePath);
+                    if (licenseFile && licenseFile.content) {
+                      licenseFileBuffer = licenseFile.content;
+                      licenseFileName = `${name}.${ext}`;
+                      break;
+                    }
+                  } catch {
+                    // 继续尝试下一个文件
+                  }
+                }
+                if (licenseFileBuffer) break;
+              }
+            } catch (licenseError) {
+              Logger.warn(`Failed to get license file for ${subfamily}:`, licenseError);
+            }
+
+            // 上传处理后的文件到 OSS
+            try {
+              await this.uploadToOSS({
+                outputDir: fontPackageDir,
+                fontFamily: font.fontFamily,
+                fontSubfamily: subfamily,
+                fontFileBuffer: fontBuffer.content,
+                licenseFileBuffer,
+                licenseFileName,
+              });
+              Logger.info(`Successfully uploaded font variant to OSS: ${subfamily}`);
+            } catch (uploadError) {
+              Logger.error(`Failed to upload font variant to OSS: ${subfamily}`, uploadError);
+              // 继续处理，不因为上传失败而中断整个流程
+            }
+
+            processedVariants.push(subfamily);
+
+            // 保存第一个成功处理的变体的metaInfo作为最终更新信息
+            if (!finalMetaInfo) {
+              finalMetaInfo = metaInfo;
+            }
+
+            Logger.info(`Successfully processed font variant: ${subfamily}`);
+
+            // 清理临时文件目录
+            try {
+              await rm(fontPackageDir, { recursive: true, force: true });
+              Logger.info(`Cleaned up temporary directory: ${fontPackageDir}`);
+            } catch (cleanupError) {
+              Logger.warn(`Failed to cleanup temporary directory: ${fontPackageDir}`, cleanupError);
+            }
+          } catch (variantError) {
+            Logger.error(`Failed to process font variant: ${subfamily}`, variantError);
+            // 继续处理下一个变体，不中断整个流程
+          }
         }
 
-        // 直接创建 font-packages 目录作为输出目录
-        const fontSubfamilyStr = Array.isArray(font.fontSubfamily) ? font.fontSubfamily[0] || 'regular' : font.fontSubfamily || 'regular';
-        fontPackageDir = join(process.cwd(), 'font-packages', font.fontFamily, fontSubfamilyStr);
-        await mkdir(fontPackageDir, { recursive: true });
+        if (processedVariants.length === 0) {
+          throw new Error('No font variants were successfully processed');
+        }
 
-        // 字体分割和分析，直接输出到 font-packages 目录
-        const requestBody: Omit<TypefaceInput, 'fontFile'> = {
-          id: font.id,
-          name: font.name || '',
-          fontFamily: font.fontFamily,
-          fontSubfamily: Array.isArray(font.fontSubfamily) ? font.fontSubfamily[0] || '' : font.fontSubfamily || '',
-          version: font.version,
-          category: font.category || '',
-          tags: font.tags || '',
-          languages: font.languages || '',
-          description: font.description || '',
-          copyright: font.copyright || '',
-          designer: font.designer || '',
-          license: font.license || '',
-          created_at: new Date(font.createdAt),
-          updated_at: new Date(font.updatedAt),
-        };
-
-        const { metaInfo } = await transformAndSplit({
-          outputDir: fontPackageDir,
-          fontFileBuffer: fontBuffer.content,
-          requestBody,
-        });
-
-        // 在事务中更新数据库
+        // 在事务中更新数据库，使用最终的metaInfo
         const updateData: Partial<typeof typefaces.$inferInsert> = {
-          name: metaInfo.name,
-          fontFamily: metaInfo.fontFamily,
-          fontSubfamily: metaInfo.fontSubfamily ? [metaInfo.fontSubfamily] : font.fontSubfamily,
-          version: metaInfo.version,
-          category: metaInfo.category,
-          tags: metaInfo.tags,
-          languages: metaInfo.languages,
-          description: metaInfo.description,
-          copyright: metaInfo.copyright || '',
-          designer: metaInfo.designer || '',
-          license: metaInfo.license || '',
+          name: finalMetaInfo?.name || font.name,
+          fontFamily: finalMetaInfo?.fontFamily || font.fontFamily,
+          fontSubfamily: fontSubfamilies, // 保持完整的变体数组
+          version: finalMetaInfo?.version || font.version,
+          category: finalMetaInfo?.category || font.category,
+          tags: finalMetaInfo?.tags || font.tags,
+          languages: finalMetaInfo?.languages || font.languages,
+          description: finalMetaInfo?.description || font.description,
+          copyright: finalMetaInfo?.copyright || font.copyright || '',
+          designer: finalMetaInfo?.designer || font.designer || '',
+          license: finalMetaInfo?.license || font.license || '',
           updatedAt: new Date().toISOString(),
         };
 
@@ -491,7 +570,12 @@ export class TypefaceService {
         this.clearCache(`font_${id}`);
         this.clearCache(`font_name_${font.fontFamily}`);
 
-        return { success: true, metaInfo };
+        return {
+          success: true,
+          processedVariants,
+          totalVariants: fontSubfamilies.length,
+          metaInfo: finalMetaInfo,
+        };
       } catch (error) {
         Logger.error('Auto update failed', error);
         throw error;
@@ -500,7 +584,7 @@ export class TypefaceService {
   }
 
   async create(
-    body: Partial<TypefaceInput>,
+    body:TypefaceInput,
     files: {
       fontFile: any[];
       licenseFile?: any[];
@@ -518,73 +602,132 @@ export class TypefaceService {
           throw new Error('Font file is required');
         }
 
-        const fontFileBuffer = Buffer.from(await fontFile.arrayBuffer());
+        const fontFileBuffer = fontFile.buffer;
         const licenseFileBuffer = licenseFile
-          ? Buffer.from(await licenseFile.arrayBuffer())
+          ? licenseFile.buffer
           : undefined;
         const licenseFileName = licenseFile?.name;
 
         const requestBody: Omit<TypefaceInput, 'fontFile'> = {
           id: this.generateId(),
-          fontFamily: body.name || '',
-          name: body.name || '',
-          version: body.version || '',
-          category: body.category || '',
-          tags: body.tags || '',
-          languages: body.languages || '',
-          description: body.description || '',
-          copyright: body.copyright || '',
-          designer: body.designer || '',
-          license: body.license || '',
-          fontSubfamily: body.fontSubfamily || '',
+          fontFamily: body.fontFamily,
+          name: body.name,
+          version: body.version,
+          category: body.category,
+          tags: body.tags,
+          languages: body.languages,
+          description: body.description,
+          copyright: body.copyright,
+          designer: body.designer,
+          license: body.license,
+          fontSubfamily: body.fontSubfamily,
           created_at: new Date(),
           updated_at: new Date(),
         };
 
-        // 直接创建 font-packages 目录作为输出目录
-        const fontSubfamily = body.fontSubfamily || 'regular';
-        fontPackageDir = join(process.cwd(), 'font-packages', body.name || '', fontSubfamily);
+        // 使用 API 传入的 fontFamily 和 fontSubfamily 创建目录
+        const { fontSubfamily } = body;
+        const { fontFamily } = body;
+
+        fontPackageDir = join(process.cwd(), 'font-packages', fontFamily!, fontSubfamily);
         await mkdir(fontPackageDir, { recursive: true });
 
-        // 字体分割，直接输出到 font-packages 目录
+        // 字体分割，直接输出到正确的目录
         const { metaInfo } = await transformAndSplit({
           outputDir: fontPackageDir,
           fontFileBuffer,
           requestBody,
         });
 
-        // 在事务中创建数据库记录
-        const insertData: typeof typefaces.$inferInsert = {
-          id: this.generateId(),
-          name: metaInfo.name || '',
-          fontFamily: metaInfo.fontFamily || '',
-          fontSubfamily: metaInfo.fontSubfamily ? [metaInfo.fontSubfamily] : ['regular'],
-          version: metaInfo.version || '',
-          category: metaInfo.category || '',
-          tags: metaInfo.tags || '',
-          languages: metaInfo.languages || '',
-          description: metaInfo.description || '',
-          copyright: metaInfo.copyright || '',
-          designer: metaInfo.designer || '',
-          license: metaInfo.license || '',
-          createdAt: new Date().toISOString(),
-          updatedAt: new Date().toISOString(),
-        };
+        // 检查字体是否已存在
+        const existingFont = await tx
+          .select()
+          .from(typefaces)
+          .where(eq(typefaces.fontFamily, body.fontFamily!))
+          .limit(1);
 
-        const [result] = await tx
-          .insert(typefaces)
-          .values(insertData)
-          .returning();
+        let result;
+
+        if (existingFont.length > 0) {
+          // 字体已存在，检查 fontSubfamily
+          const currentFont = existingFont[0];
+          const currentSubfamilies = currentFont.fontSubfamily;
+          const newSubfamily = body.fontSubfamily;
+
+          // 检查是否已包含当前 subfontfamily
+          let updatedSubfamilies;
+          if (currentSubfamilies.includes(newSubfamily)) {
+            // 已包含，保持原数组（覆盖逻辑）
+            updatedSubfamilies = currentSubfamilies;
+          } else {
+            // 不包含，添加到数组
+            updatedSubfamilies = [...currentSubfamilies, newSubfamily];
+          }
+
+          // 更新现有记录
+          const updateData = {
+            name: body.name || metaInfo.name,
+            fontSubfamily: updatedSubfamilies,
+            version: body.version || metaInfo.version || currentFont.version || '1.0.0',
+            category: body.category || metaInfo.category || currentFont.category,
+            tags: body.tags || metaInfo.tags || currentFont.tags,
+            languages: body.languages || metaInfo.languages || currentFont.languages,
+            description: body.description || metaInfo.description || currentFont.description,
+            copyright: metaInfo.copyright || currentFont.copyright,
+            designer: metaInfo.designer || currentFont.designer,
+            license: metaInfo.license || currentFont.license,
+            updatedAt: new Date().toISOString(),
+          };
+
+          [result] = await tx
+            .update(typefaces)
+            .set(updateData)
+            .where(eq(typefaces.id, currentFont.id))
+            .returning();
+        } else {
+          // 字体不存在，创建新记录
+          const insertData: typeof typefaces.$inferInsert = {
+            id: this.generateId(),
+            name: body.name || metaInfo.name,
+            fontFamily: body.fontFamily!,
+            fontSubfamily: [body.fontSubfamily],
+            version: body.version || metaInfo.version || '1.0.0',
+            category: body.category || metaInfo.category,
+            tags: body.tags || metaInfo.tags,
+            languages: body.languages || metaInfo.languages,
+            description: body.description || metaInfo.description,
+            copyright: metaInfo.copyright,
+            designer: metaInfo.designer,
+            license: metaInfo.license,
+            createdAt: new Date().toISOString(),
+            updatedAt: new Date().toISOString(),
+          };
+
+          [result] = await tx
+            .insert(typefaces)
+            .values(insertData)
+            .returning();
+        }
 
         // 上传到OSS（如果失败会触发事务回滚）
         await this.uploadToOSS({
           outputDir: fontPackageDir,
-          fontFamily: result.fontFamily,
-          fontSubfamily: Array.isArray(result.fontSubfamily) ? result.fontSubfamily[0] || 'regular' : result.fontSubfamily || 'regular',
+          fontFamily: body.fontFamily,
+          fontSubfamily: body.fontSubfamily,
           fontFileBuffer,
           licenseFileBuffer,
           licenseFileName,
         });
+
+        // 清理临时文件目录
+        if (fontPackageDir) {
+          try {
+            await rm(fontPackageDir, { recursive: true, force: true });
+            Logger.info(`Cleaned up temporary directory: ${fontPackageDir}`);
+          } catch (cleanupError) {
+            Logger.warn(`Failed to cleanup temporary directory: ${fontPackageDir}`, cleanupError);
+          }
+        }
 
         // 清除缓存并使 Next.js 缓存失效
         this.clearAllCache();
@@ -655,10 +798,11 @@ export class TypefaceService {
       }
 
       // 处理分割后的文件
-      const webFolder = join(outputDir, OSS_CONFIG.subFolderTtf!);
-      if (existsSync(webFolder)) {
+      // fontSplit 直接在 outputDir 下创建分割文件，不需要额外的子目录路径
+
+      if (existsSync(outputDir)) {
         const zip = new AdmZip();
-        zip.addLocalFolder(webFolder);
+        zip.addLocalFolder(outputDir);
         const zipBuffer = zip.toBuffer();
 
         // 上传压缩包
@@ -735,13 +879,11 @@ export class TypefaceService {
 
       try {
         // 在事务中执行批量删除
-        const deletedAt = new Date().toISOString();
         for (const id of ids) {
           try {
             await tx
-              .update(typefaces)
-              .set({ deletedAt })
-              .where(and(eq(typefaces.id, id), isNull(typefaces.deletedAt)));
+              .delete(typefaces)
+              .where(eq(typefaces.id, id));
 
             results.push({ id, success: true });
           } catch (error: any) {
@@ -794,7 +936,8 @@ export class TypefaceService {
             const updateData: Partial<typeof typefaces.$inferInsert> = {
               name: update.data.name,
               fontFamily: update.data.fontFamily,
-              fontSubfamily: update.data.fontSubfamily ? [update.data.fontSubfamily] : undefined,
+              fontSubfamily: update.data.fontSubfamily ?
+                [update.data.fontSubfamily] : undefined,
               version: update.data.version,
               category: update.data.category,
               tags: update.data.tags,
@@ -809,9 +952,7 @@ export class TypefaceService {
             await tx
               .update(typefaces)
               .set(updateData)
-              .where(
-                and(eq(typefaces.id, update.id), isNull(typefaces.deletedAt)),
-              );
+              .where(eq(typefaces.id, update.id));
 
             results.push({ id: update.id, success: true });
           } catch (error: any) {
@@ -852,8 +993,7 @@ export class TypefaceService {
     try {
       const [{ count: total }] = await db
         .select({ count: sql<number>`count(*)` })
-        .from(typefaces)
-        .where(isNull(typefaces.deletedAt));
+        .from(typefaces);
 
       const categories = await db
         .select({
@@ -861,7 +1001,6 @@ export class TypefaceService {
           count: sql<number>`count(*)`,
         })
         .from(typefaces)
-        .where(isNull(typefaces.deletedAt))
         .groupBy(typefaces.category);
 
       return {
@@ -878,10 +1017,6 @@ export class TypefaceService {
   }
 
   private generateId(): string {
-    return 'xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx'.replace(/[xy]/g, (c) => {
-      const r = (Math.random() * 16) | 0;
-      const v = c === 'x' ? r : (r & 0x3) | 0x8;
-      return v.toString(16);
-    });
+    return randomUUID();
   }
 }

@@ -3,8 +3,94 @@ import { APP_CONFIG, OSS_CONFIG } from '@/lib/config';
 import { getFontFamilyName } from '@/utils/fontHelper';
 import Logger from '@/lib/logger';
 
-// 强制动态渲染
-export const dynamic = 'force-dynamic';
+// 缓存策略：开发环境强制动态，生产环境启用缓存
+export const dynamic = process.env.NODE_ENV === 'production' ? 'auto' : 'force-dynamic';
+export const revalidate = process.env.NODE_ENV === 'production' ? 3600 : 0; // 生产环境1小时缓存
+
+// 内存缓存配置
+interface CacheEntry {
+  content: string;
+  timestamp: number;
+  ttl: number;
+}
+
+const cssCache = new Map<string, CacheEntry>();
+const CACHE_TTL = 30 * 60 * 1000; // 30分钟缓存
+const MAX_CACHE_SIZE = 1000; // 最大缓存条目数
+
+// 并发控制
+const pendingRequests = new Map<string, Promise<string>>();
+
+// 清理过期缓存
+function cleanExpiredCache(): void {
+  const now = Date.now();
+  const entries = Array.from(cssCache.entries());
+
+  // 清理过期条目
+  for (const [key, entry] of entries) {
+    if (now - entry.timestamp > entry.ttl) {
+      cssCache.delete(key);
+    }
+  }
+
+  // 如果缓存仍然过大，删除最旧的条目
+  if (cssCache.size > MAX_CACHE_SIZE) {
+    const sortedEntries = entries
+      .filter(([key]) => cssCache.has(key)) // 确保条目仍然存在
+      .sort(([, a], [, b]) => a.timestamp - b.timestamp);
+
+    const toDelete = sortedEntries.slice(0, cssCache.size - MAX_CACHE_SIZE);
+    for (const [key] of toDelete) {
+      cssCache.delete(key);
+    }
+  }
+}
+
+// 带缓存的CSS生成函数
+async function generateCSSResponseWithCache(
+  family: string,
+  subset: string,
+  lang?: string | null,
+): Promise<string> {
+  // 生成缓存键
+  const cacheKey = `${family}:${subset}:${lang || 'default'}`;
+
+  // 检查缓存
+  const cached = cssCache.get(cacheKey);
+  if (cached && Date.now() - cached.timestamp < cached.ttl) {
+    return cached.content;
+  }
+
+  // 检查是否有正在进行的请求
+  const pending = pendingRequests.get(cacheKey);
+  if (pending) {
+    return pending;
+  }
+
+  // 创建新的请求
+  const requestPromise = generateCSSResponseOriginal(family, subset, lang)
+    .then((content) => {
+      // 缓存结果
+      cssCache.set(cacheKey, {
+        content,
+        timestamp: Date.now(),
+        ttl: CACHE_TTL,
+      });
+      return content;
+    })
+    .finally(() => {
+      // 清理pending请求
+      pendingRequests.delete(cacheKey);
+    });
+
+  // 存储pending请求
+  pendingRequests.set(cacheKey, requestPromise);
+
+  return requestPromise;
+}
+
+// 定期清理缓存（每10分钟）
+setInterval(cleanExpiredCache, 10 * 60 * 1000);
 
 /**
  * Google Fonts 风格的 CSS API - 简化版本（不依赖数据库）
@@ -44,7 +130,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       if (subsetOverride) {
         // subset 覆盖权重大于 wght/ital，只输出该子族 CSS
         try {
-          const css = await generateCSSResponse(name, subsetOverride, effectiveLang);
+          const css = await generateCSSResponseWithCache(name, subsetOverride, effectiveLang);
           cssParts.push(css);
         } catch (e) {
           const errorMsg = e instanceof Error ? e.message : '未知错误';
@@ -56,7 +142,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         for (const w of weights) {
           const sub = inferSubfamilyFromWeightStyle(w);
           try {
-            const css = await generateCSSResponse(name, sub, effectiveLang);
+            const css = await generateCSSResponseWithCache(name, sub, effectiveLang);
             cssParts.push(css);
           } catch (e) {
             const errorMsg = e instanceof Error ? e.message : '未知错误';
@@ -66,7 +152,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
         // 若未提供任何有效权重，回退到 Regular
         if (weights.length === 0) {
           try {
-            const css = await generateCSSResponse(name, 'Regular', effectiveLang);
+            const css = await generateCSSResponseWithCache(name, 'Regular', effectiveLang);
             cssParts.push(css);
           } catch (e) {
             const errorMsg = e instanceof Error ? e.message : '未知错误';
@@ -90,13 +176,21 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
 
     const cssBundle = cssParts.join('\n\n');
 
+    // 返回合并的 CSS
+    const cacheControl = process.env.NODE_ENV === 'production'
+      ? 'public, max-age=3600, s-maxage=7200' // 生产环境：1小时浏览器缓存，2小时CDN缓存
+      : 'no-cache, no-store, must-revalidate'; // 开发环境：禁用缓存
+
     return new NextResponse(cssBundle, {
       status: 200,
       headers: {
         'Content-Type': 'text/css; charset=utf-8',
-        'Cache-Control': 'no-store',
-        // 'Cache-Control': 'public, max-age=31536000, immutable',
         'Access-Control-Allow-Origin': '*',
+        'Access-Control-Allow-Methods': 'GET',
+        'Access-Control-Allow-Headers': 'Content-Type',
+        'Cache-Control': cacheControl,
+        Vary: 'Accept-Encoding, Accept',
+        'X-Cache-Status': cssCache.size > 0 ? 'HIT' : 'MISS',
       },
     });
   } catch (error: any) {
@@ -165,92 +259,43 @@ function inferSubfamilyFromWeightStyle(
   if (/^\d+$/.test(weight)) {
     // 权重映射 - 使用标准的字体子族命名规范
     const weightMap: Record<string, string> = {
-      100: 'Thin',
-      200: 'ExtraLight',
-      300: 'Light',
-      400: 'Regular',
-      500: 'Medium',
-      600: 'SemiBold',
-      700: 'Bold',
-      800: 'ExtraBold',
-      900: 'Black',
+      100: 'thin',
+      200: 'extralight',
+      300: 'light',
+      400: 'regular',
+      500: 'medium',
+      600: 'semibold',
+      700: 'bold',
+      800: 'extrabold',
+      900: 'black',
     };
 
     // 获取基础权重名称
-    return (weightMap as any)[weight] || 'Regular';
+    return (weightMap as any)[weight] || 'regular';
   }
 
-  // 如果已经是字符串形式的权重名称，直接返回
-  return weight;
-}
-
-/**
- * 为@font-face规则添加font-weight属性
- */
-function addFontWeightToFontFace(cssContent: string, subset: string): string {
-  // 字重名称到数字的映射
-  const weightMap: Record<string, string> = {
-    thin: '100',
-    extralight: '200',
-    light: '300',
-    regular: '400',
-    normal: '400',
-    medium: '500',
-    semibold: '600',
-    bold: '700',
-    extrabold: '800',
-    black: '900',
-    heavy: '900',
+  // 字符串权重名称的标准化映射（支持大小写不敏感）
+  const stringWeightMap: Record<string, string> = {
+    thin: 'thin',
+    extralight: 'extralight',
+    light: 'light',
+    regular: 'regular',
+    medium: 'medium',
+    semibold: 'semibold',
+    bold: 'bold',
+    extrabold: 'extrabold',
+    black: 'black',
   };
 
-  // 获取字重数字值
-  const getFontWeight = (subsetName: string): string => {
-    const lowerSubset = subsetName.toLowerCase();
-
-    // 如果已经是数字，直接返回
-    if (/^\d+$/.test(lowerSubset)) {
-      return lowerSubset;
-    }
-
-    // 查找匹配的字重名称
-    for (const [name, weight] of Object.entries(weightMap)) {
-      if (lowerSubset.includes(name)) {
-        return weight;
-      }
-    }
-
-    // 默认返回400
-    return '400';
-  };
-
-  const fontWeight = getFontWeight(subset);
-
-  // 使用正则表达式匹配@font-face规则并添加font-weight属性
-  return cssContent.replace(
-    /@font-face\s*\{([^}]+)\}/g,
-    (match, content) => {
-      // 检查是否已经包含font-weight属性
-      if (content.includes('font-weight:')) {
-        return match;
-      }
-
-      // 在最后一个属性后添加font-weight
-      const trimmedContent = content.trim();
-      const hasTrailingSemicolon = trimmedContent.endsWith(';');
-      const fontWeightDeclaration = `font-weight: ${fontWeight};`;
-
-      if (hasTrailingSemicolon) {
-        return `@font-face {${trimmedContent} ${fontWeightDeclaration}}`;
-      }
-      return `@font-face {${trimmedContent}; ${fontWeightDeclaration}}`;
-    }
-  );
+  // 将输入转换为小写进行匹配
+  const normalizedWeight = weight.toLowerCase();
+  return stringWeightMap[normalizedWeight] || weight;
 }
 
 /**
  * 生成 CSS 响应 - 返回包含字体文件引用的 CSS 内容
  */
-async function generateCSSResponse(
+async function generateCSSResponseOriginal(
   family: string,
   subset: string,
   lang?: string | null,
@@ -307,9 +352,6 @@ async function generateCSSResponse(
 
     // 将相对路径替换为绝对路径
     cssContent = cssContent.replace(/url\(["']?\.\//g, `url("${baseUrl}/`);
-
-    // 为@font-face规则添加font-weight属性
-    cssContent = addFontWeightToFontFace(cssContent, subset);
 
     return cssContent;
   } catch (error: any) {

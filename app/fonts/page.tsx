@@ -25,7 +25,6 @@ async function fetchFonts(): Promise<TypefaceOutput[]> {
         ...font,
         created_at: new Date(font.createdAt),
         updated_at: new Date(font.updatedAt),
-        deleted_at: font.deletedAt ? new Date(font.deletedAt) : undefined,
       })) as TypefaceOutput[];
     }
     return [];

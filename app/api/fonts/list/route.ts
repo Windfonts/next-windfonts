@@ -38,10 +38,10 @@ export async function POST(
     Logger.error('Error in list API:', error);
     return NextResponse.json(
       {
-          code: 500,
-          message: error.message || 'Internal server error',
-          status: 'fail',
-        },
+        code: 500,
+        message: error.message || 'Internal server error',
+        status: 'fail',
+      },
       { status: 200 }
     );
   }
@@ -52,7 +52,7 @@ export async function GET(): Promise<NextResponse<IResponseData<any>>> {
   try {
     const typefaceService = new TypefaceService();
 
-    const data = await typefaceService.findAllCss();
+    const data = await typefaceService.findAll();
 
     return NextResponse.json({
       code: 200,
@@ -62,12 +62,12 @@ export async function GET(): Promise<NextResponse<IResponseData<any>>> {
   } catch (error: any) {
     Logger.error('Error in list all API:', error);
     return NextResponse.json(
-        {
-          code: 500,
-          message: error.message || 'Internal server error',
-          status: 'fail',
-        },
-        { status: 200 }
-      );
+      {
+        code: 500,
+        message: error.message || 'Internal server error',
+        status: 'fail',
+      },
+      { status: 200 }
+    );
   }
 }
