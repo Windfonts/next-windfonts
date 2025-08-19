@@ -1,5 +1,4 @@
 import winston from 'winston';
-import { ENV_CONFIG } from './config';
 
 // 定义日志级别和颜色
 const levels = {
@@ -45,7 +44,7 @@ const transports = [
 
 // 创建 logger 实例
 const Logger = winston.createLogger({
-  level: ENV_CONFIG.isDevelopment ? 'debug' : 'warn',
+  level: 'info',
   levels,
   format,
   transports,

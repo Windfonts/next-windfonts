@@ -2,7 +2,6 @@
 
 import { useEffect } from 'react';
 import { TypefaceOutput } from '@/types/typing';
-import { APP_CONFIG } from '@/lib/config';
 
 export default function useCssLoader(info: TypefaceOutput, current?: string) {
   useEffect(() => {
@@ -18,9 +17,7 @@ export default function useCssLoader(info: TypefaceOutput, current?: string) {
       // 确保只在客户端执行
       if (typeof window === 'undefined') return;
 
-      const base = (APP_CONFIG.baseUrl || '').replace(/\/+$/, '');
-      const path = `/api/css?family=${info.fontFamily}&subset=${curr}`;
-      const url = base ? `${base}${path}` : path;
+      const url = `/api/css?family=${info.fontFamily}&subset=${curr}`;
 
       try {
         const response = await fetch(url);
