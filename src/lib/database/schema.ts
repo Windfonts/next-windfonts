@@ -1,6 +1,10 @@
-import { pgTable, varchar, text, uuid, timestamp, index } from 'drizzle-orm/pg-core';
+import { varchar, text, uuid, timestamp, index, pgSchema } from 'drizzle-orm/pg-core';
 
-export const typefaces = pgTable(
+// 创建用户专属schema
+const schemaName = `schema_${process.env.DATA_BASE_USER}`;
+const userSchema = pgSchema(schemaName);
+
+export const typefaces = userSchema.table(
   'wf_table_fonts',
   {
     id: uuid('id').primaryKey().notNull(),

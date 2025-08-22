@@ -32,7 +32,7 @@ export async function POST(
       message: 'success',
     });
   } catch (error: any) {
-    Logger.error('Error in delete API:', error);
+    Logger.error('字体管理页面 - 删除字体接口错误:', error);
     return NextResponse.json(
       {
         code: 500,

@@ -18,7 +18,6 @@ async function fetchFonts(): Promise<TypefaceOutput[]> {
     const typefaceService = new TypefaceService();
     // findAll() 不传参数时返回所有字体数组
     const result = await typefaceService.findAll();
-
     if (Array.isArray(result)) {
       // 将数据库返回的数据转换为TypefaceOutput格式
       return result.map(font => ({
@@ -27,9 +26,10 @@ async function fetchFonts(): Promise<TypefaceOutput[]> {
         updated_at: new Date(font.updatedAt),
       })) as TypefaceOutput[];
     }
+    Logger.info('获取字体列表成功，字体列表长度：', result.dataList.length);
     return [];
   } catch (error) {
-    Logger.error('Failed to fetch fonts:', error);
+    Logger.error('字体展示页面 - 获取字体列表失败:', error);
     return [];
   }
 }

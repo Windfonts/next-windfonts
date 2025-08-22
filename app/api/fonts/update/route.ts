@@ -33,7 +33,7 @@ export async function POST(
       message: 'success',
     });
   } catch (error: any) {
-    Logger.error('Error in update API:', error);
+    Logger.error('字体管理页面 - 更新字体接口错误:', error);
     return NextResponse.json(
       {
         code: 500,

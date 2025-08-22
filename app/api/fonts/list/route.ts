@@ -35,7 +35,7 @@ export async function POST(
       message: 'success',
     });
   } catch (error: any) {
-    Logger.error('Error in list API:', error);
+    Logger.error('字体列表页面 - 获取字体列表接口错误:', error);
     return NextResponse.json(
       {
         code: 500,
@@ -60,7 +60,7 @@ export async function GET(): Promise<NextResponse<IResponseData<any>>> {
       message: 'success',
     });
   } catch (error: any) {
-    Logger.error('Error in list all API:', error);
+    Logger.error('字体列表页面 - 获取所有字体接口错误:', error);
     return NextResponse.json(
       {
         code: 500,

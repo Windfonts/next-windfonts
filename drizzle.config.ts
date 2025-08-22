@@ -1,4 +1,8 @@
 import type { Config } from 'drizzle-kit';
+import * as dotenv from 'dotenv';
+
+// 加载环境变量
+dotenv.config({ path: '.env.development' });
 
 // 构建 PostgreSQL 连接字符串
 function buildConnectionString(): string {

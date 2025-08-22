@@ -7,7 +7,8 @@
     "build": "NODE_ENV=production next build",
     "start": "next start",
     "typecheck": "tsc --noEmit",
-    "lint": "next lint"
+    "lint": "next lint",
+    "init-db": "node scripts/init-db.js"
   },
   "dependencies": {
     "@formkit/auto-animate": "^0.8.2",
@@ -28,6 +29,8 @@
     "adm-zip": "^0.5.15",
     "ali-oss": "^6.21.0",
     "contentlayer2": "^0.5.0",
+    "csv-parse": "^6.1.0",
+    "csv-parser": "^3.2.0",
     "drizzle-kit": "^0.31.4",
     "drizzle-orm": "^0.44.4",
     "js-cookie": "^3.0.5",
@@ -58,6 +61,7 @@
     "remark-gfm": "^4.0.0",
     "remark-github-blockquote-alert": "^1.2.1",
     "remark-math": "^6.0.0",
+    "uuid": "^11.1.0",
     "wf-cn-font-split": "5.2.6",
     "winston": "^3.17.0"
   },

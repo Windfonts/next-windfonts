@@ -124,7 +124,7 @@ async function uploadSingleFile(
     } catch (error: any) {
       lastError = error as Error;
       Logger.warn(
-        `Upload attempt ${attempt} failed: ${error?.message || 'Unknown error'}`,
+        `字体服务 - 上传尝试 ${attempt} 失败: ${error?.message || 'Unknown error'}`,
       );
       if (attempt < retries) {
         await new Promise((resolve) => { setTimeout(resolve, 1000 * attempt); });
@@ -133,7 +133,7 @@ async function uploadSingleFile(
   }
 
   throw new Error(
-    `Upload failed after ${retries} attempts: ${lastError?.message || 'Unknown error'}`,
+    `字体服务 - 上传失败，已重试 ${retries} 次: ${lastError?.message || 'Unknown error'}`,
   );
 }
 
@@ -158,7 +158,7 @@ export class TypefaceService {
         endpoint: OSS_CONFIG.endpoint,
       });
     } catch (error) {
-      Logger.error('Failed to initialize OSS client', error);
+      Logger.error('字体服务 - OSS客户端初始化失败:', error);
     }
   }
 
@@ -272,7 +272,7 @@ export class TypefaceService {
 
       return new Paging(transformedData, Number(count), page, size);
     } catch (error) {
-      Logger.error('Failed to fetch fonts', error);
+      Logger.error('字体服务 - 加载字体数据错误:', error);
       throw error;
     }
   }
@@ -301,7 +301,7 @@ export class TypefaceService {
       }
       return null;
     } catch (error) {
-      Logger.error('Failed to fetch font', error);
+      Logger.error('加载单个字体错误', error);
       throw error;
     }
   }
@@ -329,7 +329,7 @@ export class TypefaceService {
       }
       return null;
     } catch (error) {
-      Logger.error('Failed to fetch font by name', error);
+      Logger.error('字体服务 - 根据名称获取字体失败:', error);
       throw error;
     }
   }
@@ -406,7 +406,7 @@ export class TypefaceService {
 
       return updatedFont;
     } catch (error) {
-      Logger.error('Failed to update font', error);
+      Logger.error('字体服务 - 更新字体失败:', error);
       throw error;
     }
   }
@@ -500,7 +500,7 @@ export class TypefaceService {
                 if (licenseFileBuffer) break;
               }
             } catch (licenseError) {
-              Logger.warn(`Failed to get license file for ${subfamily}:`, licenseError);
+              Logger.warn(`字体服务 - 获取许可证文件失败 ${subfamily}:`, licenseError);
             }
 
             // 上传处理后的文件到 OSS
@@ -513,9 +513,9 @@ export class TypefaceService {
                 licenseFileBuffer,
                 licenseFileName,
               });
-              Logger.info(`Successfully uploaded font variant to OSS: ${subfamily}`);
+              Logger.info(`字体服务 - 成功上传字体变体到OSS: ${subfamily}`);
             } catch (uploadError) {
-              Logger.error(`Failed to upload font variant to OSS: ${subfamily}`, uploadError);
+              Logger.error(`字体服务 - OSS上传字体变体失败: ${subfamily}`, uploadError);
               // 继续处理，不因为上传失败而中断整个流程
             }
 
@@ -526,17 +526,17 @@ export class TypefaceService {
               finalMetaInfo = metaInfo;
             }
 
-            Logger.info(`Successfully processed font variant: ${subfamily}`);
+            Logger.info(`字体服务 - 成功处理字体变体: ${subfamily}`);
 
             // 清理临时文件目录
             try {
               await rm(fontPackageDir, { recursive: true, force: true });
-              Logger.info(`Cleaned up temporary directory: ${fontPackageDir}`);
+              Logger.info(`字体服务 - 清理临时目录: ${fontPackageDir}`);
             } catch (cleanupError) {
-              Logger.warn(`Failed to cleanup temporary directory: ${fontPackageDir}`, cleanupError);
+              Logger.warn(`字体服务 - 清理临时目录失败: ${fontPackageDir}`, cleanupError);
             }
           } catch (variantError) {
-            Logger.error(`Failed to process font variant: ${subfamily}`, variantError);
+            Logger.error(`字体服务 - 处理字体变体失败: ${subfamily}`, variantError);
             // 继续处理下一个变体，不中断整个流程
           }
         }
@@ -577,7 +577,7 @@ export class TypefaceService {
           metaInfo: finalMetaInfo,
         };
       } catch (error) {
-        Logger.error('Auto update failed', error);
+        Logger.error('字体服务 - 自动更新失败:', error);
         throw error;
       }
     });
@@ -723,9 +723,9 @@ export class TypefaceService {
         if (fontPackageDir) {
           try {
             await rm(fontPackageDir, { recursive: true, force: true });
-            Logger.info(`Cleaned up temporary directory: ${fontPackageDir}`);
+            Logger.info(`字体服务 - 清理临时目录: ${fontPackageDir}`);
           } catch (cleanupError) {
-            Logger.warn(`Failed to cleanup temporary directory: ${fontPackageDir}`, cleanupError);
+            Logger.warn(`字体服务 - 清理临时目录失败: ${fontPackageDir}`, cleanupError);
           }
         }
 
@@ -735,7 +735,7 @@ export class TypefaceService {
 
         return result;
       } catch (error) {
-        Logger.error('Font creation failed', error);
+        Logger.error('字体服务 - 创建字体失败:', error);
         throw error;
       }
     });
@@ -865,7 +865,7 @@ export class TypefaceService {
         }
       }
     } catch (error: any) {
-      Logger.error('OSS upload failed', error);
+      Logger.error('字体服务 - OSS上传失败:', error);
       throw new Error(`OSS upload failed: ${error.message}`);
     }
   }
@@ -887,7 +887,7 @@ export class TypefaceService {
 
             results.push({ id, success: true });
           } catch (error: any) {
-            Logger.error(`Failed to delete font ${id}`, error);
+            Logger.error(`字体服务 - 删除字体失败 ${id}`, error);
             const errorMessage = error instanceof Error ? error.message : 'Unknown error';
             errors.push({ id, error: errorMessage });
             results.push({ id, success: false, error: errorMessage });
@@ -910,7 +910,7 @@ export class TypefaceService {
           errors: undefined,
         };
       } catch (error) {
-        Logger.error('Batch delete transaction failed', error);
+        Logger.error('字体服务 - 批量删除事务失败:', error);
         return {
           success: false,
           results,
@@ -956,7 +956,7 @@ export class TypefaceService {
 
             results.push({ id: update.id, success: true });
           } catch (error: any) {
-            Logger.error(`Failed to update font ${update.id}`, error);
+            Logger.error(`字体服务 - 更新字体失败 ${update.id}`, error);
             const errorMessage = error instanceof Error ? error.message : 'Unknown error';
             errors.push({ id: update.id, error: errorMessage });
             results.push({ id: update.id, success: false, error: errorMessage });
@@ -979,7 +979,7 @@ export class TypefaceService {
           errors: undefined,
         };
       } catch (error) {
-        Logger.error('Batch update transaction failed', error);
+        Logger.error('字体服务 - 批量更新事务失败:', error);
         return {
           success: false,
           results,
@@ -1011,7 +1011,7 @@ export class TypefaceService {
         })),
       };
     } catch (error) {
-      Logger.error('Failed to get statistics', error);
+      Logger.error('字体服务 - 获取统计信息失败:', error);
       throw error;
     }
   }

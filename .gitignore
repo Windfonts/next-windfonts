@@ -52,11 +52,13 @@ web_modules/
 # Optional npm cache directory
 .npm
 
-.trae
+.trae/
 # Optional eslint cache
 .eslintcache
 
-
+.vscode/settings.json
+# Optional prettier cache
+.prettiercache
 
 .contentlayer
 

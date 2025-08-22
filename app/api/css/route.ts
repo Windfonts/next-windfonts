@@ -194,7 +194,7 @@ export async function GET(request: NextRequest): Promise<NextResponse> {
       },
     });
   } catch (error: any) {
-    Logger.error('CSS API 错误:', error);
+    Logger.error('CSS生成页面 - CSS生成接口错误:', error);
     return new NextResponse('/* 内部服务器错误 */', {
       status: 500,
       headers: {
@@ -296,7 +296,7 @@ async function generateCSSResponseOriginal(
     const staticBaseRaw = APP_CONFIG.fontStaticUrl;
     if (!staticBaseRaw) {
       Logger.error(
-        '缺少字体静态资源基础 URL。请在环境变量中设置 NEXT_PUBLIC_FONT_STATIC_URL 或 OSS_ENDPOINT。'
+        'CSS生成页面 - 缺少字体静态资源基础 URL。请在环境变量中设置 NEXT_PUBLIC_FONT_STATIC_URL 或 OSS_ENDPOINT。'
       );
       throw new Error('缺少字体静态资源基础 URL');
     }
@@ -342,7 +342,7 @@ async function generateCSSResponseOriginal(
 
     return cssContent;
   } catch (error: any) {
-    Logger.error('生成 CSS 响应时出错:', error);
+    Logger.error('CSS生成页面 - 生成CSS响应时出错:', error);
     throw error;
   }
 }

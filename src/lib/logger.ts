@@ -44,7 +44,7 @@ const transports = [
 
 // 创建 logger 实例
 const Logger = winston.createLogger({
-  level: 'info',
+  level: process.env.NODE_ENV === 'production' ? 'warn' : 'debug',
   levels,
   format,
   transports,
