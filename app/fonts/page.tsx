@@ -29,7 +29,7 @@ async function fetchFonts(): Promise<TypefaceOutput[]> {
     Logger.info('获取字体列表成功，字体列表长度：', result.dataList.length);
     return [];
   } catch (error) {
-    Logger.error('字体展示页面 - 获取字体列表失败:', error);
+    Logger.error('[页面-fonts] 获取字体列表失败', error);
     return [];
   }
 }

@@ -32,7 +32,7 @@ export async function GET(
       message: 'success',
     });
   } catch (error: any) {
-    Logger.error('字体管理页面 - 自动更新字体接口错误:', error);
+    Logger.error('[API-fonts/auto_update] 自动更新字体接口错误', error);
     return NextResponse.json(
       {
         code: 500,

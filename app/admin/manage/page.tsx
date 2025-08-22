@@ -218,7 +218,7 @@ const useFontList = (filters: {
       const res: ApiResponse = await requestPost('/api/fonts/list', {
         pageData: { page, size: PAGE_SIZE },
         tags: filters.tags || undefined,
-        keywords: debouncedKeywords || undefined,
+        keyword: debouncedKeywords || undefined,
         languages: filters.languages || undefined,
         category: filters.category || undefined,
       });

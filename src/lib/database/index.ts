@@ -57,7 +57,7 @@ export async function testConnection() {
     Logger.info('Database connection established successfully');
     return true;
   } catch (error) {
-    Logger.error('数据库服务 - 数据库连接失败:', error);
+    Logger.error('[数据库服务] 数据库连接失败', error);
     throw error;
   }
 }
@@ -68,7 +68,7 @@ export async function closeDatabase() {
     await client.end();
     Logger.info('Database connection closed');
   } catch (error) {
-    Logger.error('数据库服务 - 关闭数据库连接错误:', error);
+    Logger.error('[数据库服务] 关闭数据库连接错误', error);
     throw error;
   }
 }

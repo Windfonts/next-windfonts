@@ -29,7 +29,7 @@ export class ConcurrentUploader {
         } catch (error) {
           const errorMessage = error instanceof Error ? error.message : 'Unknown error';
           this.results.push({ success: false, fileName, error: errorMessage });
-          Logger.error(`字体服务 - 文件上传失败 ${fileName}:`, error);
+          Logger.error(`[字体服务-concurrent-uploader] 文件上传失败 - 文件: ${fileName}`, error);
           resolve(); // 不要 reject，让其他文件继续上传
         }
       });

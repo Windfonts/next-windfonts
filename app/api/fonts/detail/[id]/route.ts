@@ -39,7 +39,7 @@ export async function GET(
       message: 'success',
     });
   } catch (error: any) {
-    Logger.error('字体详情页面 - 获取字体详情接口错误:', error);
+    Logger.error('[API-fonts/detail] 获取字体详情接口错误', error);
     return NextResponse.json(
       {
         code: 500,
@@ -94,7 +94,7 @@ export async function POST(
       message: 'success',
     });
   } catch (error: any) {
-    Logger.error('字体详情页面 - 根据名称获取字体详情接口错误:', error);
+    Logger.error('[API-fonts/detail] 根据名称获取字体详情接口错误', error);
     return NextResponse.json(
       {
         code: 500,

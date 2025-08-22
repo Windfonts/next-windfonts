@@ -61,7 +61,7 @@ export async function POST(
       message: 'success',
     });
   } catch (error: any) {
-    Logger.error('字体管理页面 - 创建字体接口错误:', error);
+    Logger.error('[API-fonts/create] 创建字体接口错误', error);
     return NextResponse.json(
       {
         code: 500,

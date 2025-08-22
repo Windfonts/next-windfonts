@@ -14,6 +14,43 @@ export async function POST(
     const typefaceService = new TypefaceService();
 
     const body: ListTypefaceDto = await request.json();
+
+    // 验证必需的参数
+    if (!body.pageData || typeof body.pageData !== 'object') {
+      return NextResponse.json(
+        {
+          code: 400,
+          message: 'pageData 参数是必需的',
+          status: 'fail',
+        },
+        { status: 200 }
+      );
+    }
+
+    const { page, size } = body.pageData;
+    if (typeof page !== 'number' || typeof size !== 'number' || page < 1 || size < 1) {
+      return NextResponse.json(
+        {
+          code: 400,
+          message: 'pageData.page 和 pageData.size 必须是大于0的数字',
+          status: 'fail',
+        },
+        { status: 200 }
+      );
+    }
+
+    // 限制每页最大数量，防止性能问题
+    if (size > 100) {
+      return NextResponse.json(
+        {
+          code: 400,
+          message: '每页最多只能查询100条数据',
+          status: 'fail',
+        },
+        { status: 200 }
+      );
+    }
+
     const result = await typefaceService.findAll(body);
 
     // Convert Paging instance to IPageData format
@@ -35,7 +72,7 @@ export async function POST(
       message: 'success',
     });
   } catch (error: any) {
-    Logger.error('字体列表页面 - 获取字体列表接口错误:', error);
+    Logger.error('[API-fonts/list] 获取字体列表接口错误', error);
     return NextResponse.json(
       {
         code: 500,
@@ -60,7 +97,7 @@ export async function GET(): Promise<NextResponse<IResponseData<any>>> {
       message: 'success',
     });
   } catch (error: any) {
-    Logger.error('字体列表页面 - 获取所有字体接口错误:', error);
+    Logger.error('[API-fonts/list] 获取字体列表接口错误', error);
     return NextResponse.json(
       {
         code: 500,

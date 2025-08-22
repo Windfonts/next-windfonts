@@ -255,9 +255,17 @@ export class TypefaceService {
         conditions.push(like(typefaces.languages, `%${languages}%`));
       }
 
-      const query = db.select().from(typefaces).where(and(...conditions));
+      // 构建查询条件
+      const whereCondition = conditions.length > 0 ? and(...conditions) : undefined;
 
-      const data = await query.limit(size).offset(offset);
+      // 查询数据
+      const baseQuery = db.select().from(typefaces);
+      const query = whereCondition ? baseQuery.where(whereCondition) : baseQuery;
+
+      const data = await query
+        .orderBy(desc(typefaces.createdAt))
+        .limit(size)
+        .offset(offset);
 
       // 转换字段名以匹配前端期望的格式
       const transformedData = data.map(font => ({
@@ -266,9 +274,10 @@ export class TypefaceService {
         updated_at: font.updatedAt,
       }));
 
-      const [{ count }] = await db
-        .select({ count: sql<number>`count(*)` })
-        .from(typefaces);
+      // 获取符合条件的总数
+      const countBaseQuery = db.select({ count: sql<number>`count(*)` }).from(typefaces);
+      const countQuery = whereCondition ? countBaseQuery.where(whereCondition) : countBaseQuery;
+      const [{ count }] = await countQuery;
 
       return new Paging(transformedData, Number(count), page, size);
     } catch (error) {
@@ -432,7 +441,7 @@ export class TypefaceService {
 
         const processedVariants = [];
         let finalMetaInfo = null;
-
+        console.log(fontSubfamilies);
         // 遍历每个fontSubfamily变体
         for (const subfamily of fontSubfamilies) {
           try {
@@ -441,7 +450,7 @@ export class TypefaceService {
             const fontBuffer = await this.ossClient.get(ossFilePath);
 
             if (!fontBuffer || !fontBuffer.content) {
-              Logger.warn(`Font file not found in OSS for variant: ${subfamily}`);
+              Logger.warn(`[字体服务-autoUpdate] OSS文件不存在 - 字体变体: ${subfamily}, 路径: ${ossFilePath}`);
               // eslint-disable-next-line no-continue
               continue;
             }
@@ -500,7 +509,7 @@ export class TypefaceService {
                 if (licenseFileBuffer) break;
               }
             } catch (licenseError) {
-              Logger.warn(`字体服务 - 获取许可证文件失败 ${subfamily}:`, licenseError);
+              Logger.warn(`[字体服务-autoUpdate] 获取许可证文件失败 - 字体变体: ${subfamily}`, licenseError);
             }
 
             // 上传处理后的文件到 OSS
@@ -513,9 +522,9 @@ export class TypefaceService {
                 licenseFileBuffer,
                 licenseFileName,
               });
-              Logger.info(`字体服务 - 成功上传字体变体到OSS: ${subfamily}`);
+              Logger.info(`[字体服务-autoUpdate] OSS上传成功 - 字体变体: ${subfamily}`);
             } catch (uploadError) {
-              Logger.error(`字体服务 - OSS上传字体变体失败: ${subfamily}`, uploadError);
+              Logger.error(`[字体服务-autoUpdate] OSS上传失败 - 字体变体: ${subfamily}`, uploadError);
               // 继续处理，不因为上传失败而中断整个流程
             }
 
@@ -526,17 +535,17 @@ export class TypefaceService {
               finalMetaInfo = metaInfo;
             }
 
-            Logger.info(`字体服务 - 成功处理字体变体: ${subfamily}`);
+            Logger.info(`[字体服务-autoUpdate] 字体变体处理成功: ${subfamily}`);
 
             // 清理临时文件目录
             try {
               await rm(fontPackageDir, { recursive: true, force: true });
-              Logger.info(`字体服务 - 清理临时目录: ${fontPackageDir}`);
+              Logger.info(`[字体服务-autoUpdate] 临时目录清理成功: ${fontPackageDir}`);
             } catch (cleanupError) {
-              Logger.warn(`字体服务 - 清理临时目录失败: ${fontPackageDir}`, cleanupError);
+              Logger.warn(`[字体服务-autoUpdate] 临时目录清理失败: ${fontPackageDir}`, cleanupError);
             }
           } catch (variantError) {
-            Logger.error(`字体服务 - 处理字体变体失败: ${subfamily}`, variantError);
+            Logger.error(`[字体服务-autoUpdate] 字体变体处理失败: ${subfamily}`, variantError);
             // 继续处理下一个变体，不中断整个流程
           }
         }
@@ -577,7 +586,7 @@ export class TypefaceService {
           metaInfo: finalMetaInfo,
         };
       } catch (error) {
-        Logger.error('字体服务 - 自动更新失败:', error);
+        Logger.error(`[字体服务-autoUpdate] 自动更新失败 - 字体ID: ${id}`, error);
         throw error;
       }
     });
@@ -723,9 +732,9 @@ export class TypefaceService {
         if (fontPackageDir) {
           try {
             await rm(fontPackageDir, { recursive: true, force: true });
-            Logger.info(`字体服务 - 清理临时目录: ${fontPackageDir}`);
+            Logger.info(`[字体服务-create] 临时目录清理成功: ${fontPackageDir}`);
           } catch (cleanupError) {
-            Logger.warn(`字体服务 - 清理临时目录失败: ${fontPackageDir}`, cleanupError);
+            Logger.warn(`[字体服务-create] 临时目录清理失败: ${fontPackageDir}`, cleanupError);
           }
         }
 
@@ -735,7 +744,7 @@ export class TypefaceService {
 
         return result;
       } catch (error) {
-        Logger.error('字体服务 - 创建字体失败:', error);
+        Logger.error('[字体服务-create] 创建字体失败', error);
         throw error;
       }
     });
@@ -853,7 +862,7 @@ export class TypefaceService {
       );
 
       if (failedFiles.length > 0) {
-        Logger.warn('以下文件上传失败:', failedFiles.map(f => `${f.fileName}: ${f.error}`));
+        Logger.warn(`[字体服务-uploadToOSS] 部分文件上传失败 - 字体: ${fontFamily}-${fontSubfamily}`, failedFiles.map(f => `${f.fileName}: ${f.error}`));
         // 如果关键文件上传失败，抛出错误
         const criticalFiles = [`${fontFamily}-${fontSubfamily}.ttf`, `${OSS_CONFIG.subFolderWeb}.zip`];
         const failedCriticalFiles = failedFiles.filter(f =>
@@ -865,7 +874,7 @@ export class TypefaceService {
         }
       }
     } catch (error: any) {
-      Logger.error('字体服务 - OSS上传失败:', error);
+      Logger.error(`[字体服务-uploadToOSS] OSS上传失败 - 字体: ${fontFamily}-${fontSubfamily}`, error);
       throw new Error(`OSS upload failed: ${error.message}`);
     }
   }
@@ -979,7 +988,7 @@ export class TypefaceService {
           errors: undefined,
         };
       } catch (error) {
-        Logger.error('字体服务 - 批量更新事务失败:', error);
+        Logger.error('[字体服务-batchUpdate] 批量更新事务失败', error);
         return {
           success: false,
           results,
