@@ -23,6 +23,8 @@ declare module '@auth/core/jwt' {
 }
 
 const config = {
+  secret: process.env.AUTH_SECRET,
+  trustHost: true,
   providers: [
     CredentialsProvider({
       name: 'credentials',
