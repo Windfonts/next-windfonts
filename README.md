@@ -11,10 +11,12 @@
 - **搜索功能**：快速查找目标字体
 
 ### 🛠️ 管理功能
+- **管理员认证**：基于 NextAuth.js 的安全认证系统
 - **字体上传**：支持 TTF/OTF 格式字体文件上传
 - **字体管理**：增删改查字体信息，包括分类、标签、描述等
 - **批量操作**：支持批量管理字体文件
 - **版本控制**：字体文件版本管理和更新
+- **会话管理**：安全的用户会话和登出功能
 
 ### 🚀 API 服务
 - **CSS API**：动态生成字体 CSS 文件，支持 Google Fonts 兼容格式
@@ -43,6 +45,7 @@
 - **PostgreSQL**：可靠的关系型数据库
 - **Drizzle ORM**：类型安全的 ORM
 - **Redux Toolkit**：状态管理
+- **NextAuth.js**：现代化认证解决方案
 
 ### 开发工具
 - **ESLint**：代码质量检查
@@ -79,7 +82,19 @@ DATA_BASE_NAME=windfonts
 POSTGRES_URL=postgresql://username:password@localhost:5432/windfonts
 ```
 
-3. 配置 OSS 存储（可选）：
+3. 配置管理员认证：
+```env
+# NextAuth.js 认证配置
+AUTH_SECRET=your-super-secret-key-change-this-in-production
+NEXTAUTH_URL=http://localhost:3000
+
+# 管理员账号配置
+ADMIN_USERNAME=admin
+ADMIN_PASSWORD=admin123
+ADMIN_EMAIL=admin@windfonts.com
+```
+
+4. 配置 OSS 存储（可选）：
 ```env
 # 阿里云 OSS 配置
 OSS_ACCESS_KEY_ID=your_access_key
@@ -105,6 +120,15 @@ yarn dev
 
 访问 [http://localhost:3000](http://localhost:3000) 查看应用。
 
+### 管理员登录
+访问 [http://localhost:3000/login](http://localhost:3000/login) 进入管理员登录页面。
+
+默认管理员账号：
+- 用户名：`admin`
+- 密码：`admin123`
+
+登录成功后可访问 [http://localhost:3000/admin](http://localhost:3000/admin) 进入管理后台。
+
 ## 📜 可用脚本
 
 ### 开发和构建
@@ -122,26 +146,49 @@ yarn dev
 next-windfonts/
 ├── app/                    # Next.js App Router 页面
 │   ├── api/               # API 路由
+│   │   ├── auth/         # NextAuth.js 认证 API
 │   │   ├── css/          # 字体 CSS API
 │   │   └── fonts/        # 字体管理 API
-│   ├── admin/            # 管理后台页面
+│   ├── admin/            # 管理后台页面（需要认证）
+│   ├── login/            # 管理员登录页面
 │   ├── fonts/            # 字体展示页面
 │   └── docs/             # 文档页面
 ├── src/
 │   ├── components/       # React 组件
+│   │   ├── admin/       # 管理后台组件
+│   │   └── providers/   # Context 提供者（包括 SessionProvider）
 │   ├── lib/             # 核心库和服务
+│   │   ├── auth.ts      # NextAuth.js 配置
 │   │   ├── database/    # 数据库配置和 Schema
 │   │   ├── services/    # 业务逻辑服务
 │   │   └── config/      # 配置文件
 │   ├── hooks/           # 自定义 React Hooks
 │   ├── store/           # Redux 状态管理
 │   └── utils/           # 工具函数
+├── middleware.ts        # Next.js 中间件（路由保护）
 ├── drizzle/             # 数据库迁移文件
 ├── posts/               # MDX 文档内容
 └── public/              # 静态资源
 ```
 
 ## 🔧 配置说明
+
+### 安全配置
+
+#### AUTH_SECRET 生成
+为了确保认证系统的安全性，请生成一个强随机密钥：
+
+```bash
+# 使用 OpenSSL 生成随机密钥
+openssl rand -base64 32
+```
+
+将生成的密钥设置为 `AUTH_SECRET` 环境变量的值。
+
+#### 管理员账号安全
+- 生产环境中请务必修改默认的管理员用户名和密码
+- 建议使用强密码，包含大小写字母、数字和特殊字符
+- 定期更换管理员密码
 
 ### 字体分类
 - 无衬线字体

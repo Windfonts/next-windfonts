@@ -3,6 +3,7 @@ import React, { ReactNode } from 'react';
 import { MantineProvider, ColorSchemeScript } from '@mantine/core';
 import { Metadata } from 'next';
 import { theme } from '@/theme';
+import { SessionProvider } from '@/components/providers/SessionProvider';
 
 import '@/styles/globals.css';
 
@@ -56,7 +57,9 @@ export default function RootLayout({ children }: { children: ReactNode }) {
         <ColorSchemeScript />
       </head>
       <body>
-        <MantineProvider theme={theme}>{children}</MantineProvider>
+        <SessionProvider>
+          <MantineProvider theme={theme}>{children}</MantineProvider>
+        </SessionProvider>
       </body>
     </html>
   );
