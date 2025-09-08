@@ -459,7 +459,6 @@ export class TypefaceService {
 
         const processedVariants = [];
         let finalMetaInfo = null;
-        console.log(fontSubfamilies);
         // 遍历每个fontSubfamily变体
         for (const subfamily of fontSubfamilies) {
           try {
