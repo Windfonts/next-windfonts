@@ -1,23 +1,15 @@
-name: Deploy
+name: Build and Package
 
 on:
   push:
-    branches: [ main ]
+    branches: [ main, develop ]
     tags: [ 'v*' ]
-  workflow_dispatch:
-    inputs:
-      environment:
-        description: '部署环境'
-        required: true
-        default: 'production'
-        type: choice
-        options:
-          - production
-          - staging
+  pull_request:
+    branches: [ main ]
 
 env:
-  REGISTRY: docker.io
-  IMAGE_NAME: windfonts
+  REGISTRY: ${{ gitea.server_url }}
+  IMAGE_NAME: ${{ gitea.repository }}
 
 jobs:
   build-and-push:
@@ -33,100 +25,74 @@ jobs:
           fetch-depth: 0
 
       - name: 设置 Docker Buildx
-        uses: https://github.com/docker/setup-buildx-action@v3
+        uses: https://code.forgejo.org/actions/setup-buildx-action@v3
 
-      - name: 登录到 Docker Registry
-        uses: https://github.com/docker/login-action@v3
+      - name: 登录到 Forgejo Container Registry
+        uses: https://code.forgejo.org/actions/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
-          username: ${{ secrets.DOCKER_USERNAME }}
-          password: ${{ secrets.DOCKER_PASSWORD }}
+          username: ${{ gitea.actor }}
+          password: ${{ secrets.GITEA_TOKEN }}
 
-      - name: 提取元数据
-        id: meta
-        uses: https://github.com/docker/metadata-action@v5
-        with:
-          images: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}
-          tags: |
-            type=ref,event=branch
-            type=ref,event=pr
-            type=semver,pattern={{version}}
-            type=semver,pattern={{major}}.{{minor}}
-            type=sha,prefix={{branch}}-
+      - name: 生成镜像标签
+        id: tags
+        run: |
+          IMAGE_BASE="${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}"
+          TAGS=""
+          
+          # 分支标签
+          if [[ "${{ github.event_name }}" == "push" ]]; then
+            BRANCH_NAME="${{ github.ref_name }}"
+            TAGS="${TAGS}${IMAGE_BASE}:${BRANCH_NAME},"
+            
+            # 如果是 main 分支，添加 latest 标签
+            if [[ "${BRANCH_NAME}" == "main" ]]; then
+              TAGS="${TAGS}${IMAGE_BASE}:latest,"
+            fi
+            
+            # 如果是标签推送，处理版本标签
+            if [[ "${{ github.ref_type }}" == "tag" ]]; then
+              TAG_NAME="${{ github.ref_name }}"
+              if [[ "${TAG_NAME}" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+                VERSION=${TAG_NAME#v}
+                MAJOR=$(echo $VERSION | cut -d. -f1)
+                MINOR=$(echo $VERSION | cut -d. -f1-2)
+                TAGS="${TAGS}${IMAGE_BASE}:${VERSION},"
+                TAGS="${TAGS}${IMAGE_BASE}:${MINOR},"
+                TAGS="${TAGS}${IMAGE_BASE}:${MAJOR},"
+              fi
+            fi
+          fi
+          
+          # PR 标签
+          if [[ "${{ github.event_name }}" == "pull_request" ]]; then
+            TAGS="${TAGS}${IMAGE_BASE}:pr-${{ github.event.number }},"
+          fi
+          
+          # 提交哈希标签
+          COMMIT_SHA="${{ github.sha }}"
+          SHORT_SHA=${COMMIT_SHA:0:7}
+          TAGS="${TAGS}${IMAGE_BASE}:${{ github.ref_name }}-${SHORT_SHA},"
+          
+          # 移除末尾的逗号
+          TAGS=${TAGS%,}
+          
+          echo "tags=${TAGS}" >> $GITHUB_OUTPUT
+          echo "Generated tags: ${TAGS}"
 
       - name: 构建并推送 Docker 镜像
-        uses: https://github.com/docker/build-push-action@v5
+        uses: https://code.forgejo.org/actions/build-push-action@v5
         with:
           context: .
           file: ./Dockerfile
           push: true
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha
-          cache-to: type=gha,mode=max
+          tags: ${{ steps.tags.outputs.tags }}
           platforms: linux/amd64,linux/arm64
 
-  deploy-production:
-    name: 部署到生产环境
-    runs-on: docker
-    container:
-      image: alpine:latest
-    needs: build-and-push
-    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
-    environment: production
-    
-    steps:
-      - name: 安装必要工具
+      - name: 生成构建信息
         run: |
-          apk add --no-cache curl openssh-client
-
-      - name: 部署到服务器
-        run: |
-          echo "部署到生产环境..."
-          # 这里可以添加具体的部署脚本
-          # 例如：通过 SSH 连接到服务器并更新容器
-          # ssh -o StrictHostKeyChecking=no ${{ secrets.DEPLOY_USER }}@${{ secrets.DEPLOY_HOST }} \
-          #   "docker pull ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}:main && \
-          #    docker-compose up -d --no-deps app"
-
-      - name: 健康检查
-        run: |
-          echo "执行健康检查..."
-          # 可以添加健康检查逻辑
-          # curl -f https://app.windfonts.com/api/health || exit 1
-
-  deploy-staging:
-    name: 部署到测试环境
-    runs-on: docker
-    container:
-      image: alpine:latest
-    needs: build-and-push
-    if: github.event.inputs.environment == 'staging'
-    environment: staging
-    
-    steps:
-      - name: 安装必要工具
-        run: |
-          apk add --no-cache curl openssh-client
-
-      - name: 部署到测试环境
-        run: |
-          echo "部署到测试环境..."
-          # 测试环境部署逻辑
-
-  notify:
-    name: 部署通知
-    runs-on: docker
-    container:
-      image: alpine:latest
-    needs: [deploy-production, deploy-staging]
-    if: always()
-    
-    steps:
-      - name: 发送通知
-        run: |
-          echo "发送部署结果通知..."
-          # 可以集成钉钉、企业微信等通知服务
-          # curl -X POST ${{ secrets.WEBHOOK_URL }} \
-          #   -H 'Content-Type: application/json' \
-          #   -d '{"text": "部署完成: ${{ github.ref }}"}'
+          echo "## 构建信息"
+          echo "- **镜像名称**: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}"
+          echo "- **标签**: ${{ steps.tags.outputs.tags }}"
+          echo "- **构建时间**: $(date)"
+          echo "- **提交**: ${{ github.sha }}"
