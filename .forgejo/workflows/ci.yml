@@ -1,0 +1,105 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, develop ]
+  pull_request:
+    branches: [ main, develop ]
+
+env:
+  NODE_VERSION: '20'
+
+jobs:
+  lint-and-typecheck:
+    name: 代码检查和类型检查
+    runs-on: docker
+    container:
+      image: node:20-alpine
+    
+    steps:
+      - name: 检出代码
+        uses: https://code.forgejo.org/actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 设置 Node.js 缓存
+        uses: https://code.forgejo.org/actions/cache@v4
+        with:
+          path: |
+            ~/.yarn/cache
+            node_modules
+          key: ${{ runner.os }}-node-${{ hashFiles('**/yarn.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-node-
+
+      - name: 安装依赖
+        run: |
+          yarn config set registry https://registry.npmmirror.com
+          yarn install --frozen-lockfile
+
+      - name: 代码风格检查
+        run: yarn lint
+
+      - name: TypeScript 类型检查
+        run: yarn typecheck
+
+  build:
+    name: 构建应用
+    runs-on: docker
+    container:
+      image: node:20-alpine
+    needs: lint-and-typecheck
+    
+    steps:
+      - name: 检出代码
+        uses: https://code.forgejo.org/actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: 设置 Node.js 缓存
+        uses: https://code.forgejo.org/actions/cache@v4
+        with:
+          path: |
+            ~/.yarn/cache
+            node_modules
+          key: ${{ runner.os }}-node-${{ hashFiles('**/yarn.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-node-
+
+      - name: 安装依赖
+        run: |
+          yarn config set registry https://registry.npmmirror.com
+          yarn install --frozen-lockfile
+
+      - name: 构建应用
+        run: yarn build
+        env:
+          NODE_ENV: production
+
+      - name: 上传构建产物
+        uses: https://code.forgejo.org/actions/upload-artifact@v4
+        with:
+          name: build-files
+          path: |
+            .next/
+            public/
+          retention-days: 7
+
+  security-scan:
+    name: 安全扫描
+    runs-on: docker
+    container:
+      image: node:20-alpine
+    
+    steps:
+      - name: 检出代码
+        uses: https://code.forgejo.org/actions/checkout@v4
+
+      - name: 安装依赖
+        run: |
+          yarn config set registry https://registry.npmmirror.com
+          yarn install --frozen-lockfile
+
+      - name: 安全漏洞扫描
+        run: yarn audit --audit-level moderate
+        continue-on-error: true
